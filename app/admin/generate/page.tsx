@@ -1,5 +1,6 @@
 'use client'
 import { useState, useRef, useEffect, Suspense } from 'react'
+import { MissingDetails } from '@/components/MissingDetails'
 import { useSearchParams } from 'next/navigation'
 import { useAdminToken } from '@/lib/admin-context'
 import { FileDropZone } from '@/components/FileDropZone'
@@ -762,6 +763,7 @@ function AdminGenerateInner() {
                   Person Specification
                 </h3>
                 <AnalysisPanel analysis={result.analysis} region={result.promptRegion} />
+                <MissingDetails analysis={result.analysis} />
 
               </div>
             </div>

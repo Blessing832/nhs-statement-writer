@@ -3,6 +3,7 @@ import { useState, useRef } from 'react'
 import { useAdminToken } from '@/lib/admin-context'
 import { FileDropZone } from '@/components/FileDropZone'
 import { StatementAnalysis } from '@/lib/types'
+import { MissingDetails } from '@/components/MissingDetails'
 
 interface Result {
   statement: string
@@ -603,6 +604,7 @@ export default function QuickWritePage() {
                   Person Specification
                 </h3>
                 <AnalysisPanel analysis={result.analysis} region={result.promptRegion} />
+                <MissingDetails analysis={result.analysis} />
 
               </div>
             </div>
