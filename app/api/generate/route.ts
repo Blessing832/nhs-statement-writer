@@ -63,11 +63,23 @@ export async function POST(req: NextRequest) {
     regionOverride,
     provider,
     storyGateOverride,
+    previousJobTitle,
+    previousSpeciality,
   } = await req.json()
 
   if (!client_code || !vacancy_url || !jobData) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
+
+  // Both are compulsory: they set how the previous workplace is shown in the statement.
+  const cleanField = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '')
+  const prevTitle = cleanField(previousJobTitle)
+  const prevSpeciality = cleanField(previousSpeciality)
+  if (!prevTitle || !prevSpeciality) {
+    return NextResponse.json({ error: 'Please enter the previous job title and the speciality before generating.' }, { status: 400 })
+  }
+  const previousRoleLine = `PREVIOUS ROLE FOR THIS APPLICATION: describe the candidate's previous workplace (the "Previous" entry in Work history) with the job title "${prevTitle}" in the speciality "${prevSpeciality}". Set the examples that evidence this speciality there. Keep the employer name and dates as given, and do not change the current role.`
+  const instructionsWithRole = [typeof instructions === 'string' ? instructions.trim() : '', previousRoleLine].filter(Boolean).join('\n\n')
 
   // Merge any pasted person spec into the rawText so the AI prompt sees it
   const enrichedJobData = pastedPersonSpec?.trim()
@@ -176,7 +188,9 @@ export async function POST(req: NextRequest) {
   let generated: Awaited<ReturnType<typeof generateStatement>>
   try {
     generated = await generateStatement(client, enrichedJobData as ScrapeResult, {
-      instructions,
+      instructions: instructionsWithRole,
+      previousJobTitle: prevTitle,
+      previousSpeciality: prevSpeciality,
       style: style || '1',
       specificQuestions,
       rewriteInstruction,

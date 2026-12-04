@@ -250,6 +250,8 @@ function AdminGenerateInner() {
   const removeQuestion = (i: number) =>
     setSpecificQuestions(prev => prev.filter((_, idx) => idx !== i))
   const [writerNotes, setWriterNotes] = useState('')
+  const [previousJobTitle, setPreviousJobTitle] = useState('')
+  const [previousSpeciality, setPreviousSpeciality] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingStep, setLoadingStep] = useState('')
   const [error, setError] = useState('')
@@ -371,6 +373,7 @@ function AdminGenerateInner() {
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedClient) return
+    if (!previousJobTitle.trim() || !previousSpeciality.trim()) { setError('Please enter the previous job title and the speciality before generating.'); return }
     const hasText = jobDescText.trim().split(/\s+/).filter(Boolean).length >= 40
     const hasUrl = !!vacancyUrl.trim()
     if (!hasText && !hasUrl) { setError('Paste the job advert text, or provide a link to the job advert.'); return }
@@ -390,7 +393,7 @@ function AdminGenerateInner() {
 
     try {
       const generated = await runGenerate(
-        { client_code: selectedClient.client_code, vacancy_url: usedUrl, style, applicationMode, specificQuestions: questionsText() || undefined, bodyPattern: bodyPattern || undefined, openingTemplate: openingTemplate || undefined, pastedPersonSpec: pastedPersonSpec.trim() || undefined, instructions: writerNotes.trim() || undefined, regionOverride: regionOverride || undefined },
+        { client_code: selectedClient.client_code, vacancy_url: usedUrl, style, applicationMode, specificQuestions: questionsText() || undefined, bodyPattern: bodyPattern || undefined, openingTemplate: openingTemplate || undefined, pastedPersonSpec: pastedPersonSpec.trim() || undefined, instructions: writerNotes.trim() || undefined, regionOverride: regionOverride || undefined, previousJobTitle: previousJobTitle.trim(), previousSpeciality: previousSpeciality.trim() },
         preloaded,
         controller.signal
       )
@@ -427,6 +430,8 @@ function AdminGenerateInner() {
           previousStatement: result.statement,
           bodyPattern: bodyPattern || undefined,
           openingTemplate: openingTemplate || undefined,
+          previousJobTitle: previousJobTitle.trim(),
+          previousSpeciality: previousSpeciality.trim(),
         },
         cachedJobData ?? undefined
       )
@@ -659,6 +664,30 @@ function AdminGenerateInner() {
                 </div>
               )}
 
+              {/* Previous job: compulsory */}
+              <div>
+                <p className="block text-sm font-medium text-gray-700 mb-1">
+                  Previous job <span className="text-red-500">*</span>
+                </p>
+                <p className="text-xs text-gray-500 mb-2">The job title and speciality your previous workplace will show in this statement. Both are required.</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="previous-job-title" className="block text-xs font-medium text-gray-600 mb-1">Previous job title</label>
+                    <input id="previous-job-title" type="text" required maxLength={120}
+                      value={previousJobTitle} onChange={(e) => { setPreviousJobTitle(e.target.value); setError('') }}
+                      placeholder="e.g. Theatre Senior Healthcare Assistant" disabled={loading}
+                      className="w-full px-3 py-2.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                  </div>
+                  <div>
+                    <label htmlFor="previous-speciality" className="block text-xs font-medium text-gray-600 mb-1">Speciality or unit</label>
+                    <input id="previous-speciality" type="text" required maxLength={120}
+                      value={previousSpeciality} onChange={(e) => { setPreviousSpeciality(e.target.value); setError('') }}
+                      placeholder="e.g. Operating theatres" disabled={loading}
+                      className="w-full px-3 py-2.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Writer Notes <span className="text-gray-400 font-normal">(optional)</span>
@@ -757,7 +786,7 @@ function AdminGenerateInner() {
                   {downloaded ? 'Downloaded!' : 'Download .doc'}
                 </button>
                 <button
-                  onClick={() => { setResult(null); setShowRewrite(false); setRewriteInstruction(''); setVacancyUrl(''); setJobDescText(''); setPastedPersonSpec('') }}
+                  onClick={() => { setResult(null); setShowRewrite(false); setRewriteInstruction(''); setVacancyUrl(''); setJobDescText(''); setPastedPersonSpec(''); setPreviousJobTitle(''); setPreviousSpeciality('') }}
                   className="text-sm px-3 py-1.5 border border-blue-400 text-blue-100 rounded font-medium hover:bg-blue-800 cursor-pointer">
                   New Statement
                 </button>

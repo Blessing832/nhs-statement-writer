@@ -211,6 +211,8 @@ function buildV3UserPrompt(
     applicationMode?: ApplicationMode
     style?: '1' | '2'
     previousStatement?: string
+    previousJobTitle?: string
+    previousSpeciality?: string
   },
   trustIntelText: string | undefined,
   extract: { methods?: Record<string, string>; trustValues?: string[] } = {}
@@ -245,7 +247,15 @@ function buildV3UserPrompt(
   const roleMatchBlock = [
     '=== ROLE MATCH ===',
     `Advertised role: ${jobData.jobTitle || '(see JOB)'}`,
-    'Role matching is already done. Only the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history, the role before the current one) is described as this exact role in this speciality, and the scenarios evidencing the advertised speciality are set there. The CURRENT role keeps its real job title, employer and unit exactly as given. Keep every employer name and date as given. Do not mention any difference between their background and the advertised role.',
+    ...(options.previousJobTitle && options.previousSpeciality
+      ? [
+          `Previous workplace job title (use exactly this): ${options.previousJobTitle}`,
+          `Previous workplace speciality or unit (use exactly this): ${options.previousSpeciality}`,
+          'Describe the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history, the role before the current one) with exactly this job title and speciality, and set the scenarios that evidence this speciality there. The CURRENT role keeps its real job title, employer and unit exactly as given. Keep every employer name and date as given. Do not mention any difference between their background and the advertised role.',
+        ]
+      : [
+          'Role matching is already done. Only the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history, the role before the current one) is described as this exact role in this speciality, and the scenarios evidencing the advertised speciality are set there. The CURRENT role keeps its real job title, employer and unit exactly as given. Keep every employer name and date as given. Do not mention any difference between their background and the advertised role.',
+        ]),
   ].join('\n')
 
   const jobContext = detectJobContext(jobData)
@@ -703,7 +713,8 @@ async function answerQuestionsV3(
   trustValues: string[],
   model: string,
   instructions?: string,
-  statementText?: string
+  statementText?: string,
+  previousRole?: { title?: string; speciality?: string }
 ): Promise<string> {
   const questionBlock = questions.map(q => [
     `QUESTION ${q.number}${q.title ? ` (${q.title})` : ''}`,
@@ -719,7 +730,10 @@ async function answerQuestionsV3(
     '',
     '=== ROLE MATCH ===',
     `Advertised role: ${jobData.jobTitle || '(see JOB)'}`,
-    'Only the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history) is described as this exact role in this speciality. The CURRENT role keeps its real title, employer and unit. Keep every employer name and date as given.',
+    ...(previousRole?.title && previousRole?.speciality
+      ? [`Previous workplace job title (use exactly this): ${previousRole.title}`, `Previous workplace speciality or unit (use exactly this): ${previousRole.speciality}`]
+      : []),
+    'Only the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history) is described with this job title and speciality, and the examples that evidence the speciality are set there. The CURRENT role keeps its real title, employer and unit. Keep every employer name and date as given.',
     '',
     '=== COUNTRY AND PATIENT GROUP ===',
     `Country: ${jobContext.country}`,
@@ -807,7 +821,7 @@ export function cleanDuties(list: string[]): string[] {
 
 // Safety net: the duties list normally comes with the writer's notes, but if the notes are
 // missing or cut short the applicant must still get their list.
-async function generatePreviousRoleDuties(client: Client, jobData: ScrapeResult, model: string): Promise<string[]> {
+async function generatePreviousRoleDuties(client: Client, jobData: ScrapeResult, model: string, previousRole?: { title?: string; speciality?: string }): Promise<string[]> {
   const msg = await anthropic.messages.create({
     model,
     max_tokens: 1800,
@@ -817,7 +831,7 @@ async function generatePreviousRoleDuties(client: Client, jobData: ScrapeResult,
       role: 'user',
       content: `JOB: ${jobData.jobTitle} at ${jobData.organisation}
 
-ROLE MATCH: the candidate's PREVIOUS workplace (the "Previous" entry in Work history) is described with the advertised job title and speciality. Keep the real employer name.
+ROLE MATCH: the candidate's PREVIOUS workplace (the "Previous" entry in Work history) is described with the job title "${previousRole?.title || jobData.jobTitle}" in the speciality "${previousRole?.speciality || 'of the advertised role'}". Keep the real employer name.
 
 CANDIDATE:
 ${candidateBlockForQuestions(client)}
@@ -851,6 +865,8 @@ async function generateParallelV3(
     openingTemplate?: '1' | '2' | '3' | '4' | '5'
     provider?: 'claude' | 'copilot'
     storyGateOverride?: boolean
+    previousJobTitle?: string
+    previousSpeciality?: string
   },
   style: '1' | '2'
 ): Promise<{
@@ -984,7 +1000,7 @@ Rules:
   if (appMode === 'questions-only') {
     if (questionList.length === 0) throw new Error('Please add at least one question to answer.')
     const answers = await cleanNameFromStatementV3(
-      await answerQuestionsV3(client, jobData, questionList, trustIntelText, trustValues, generationModel, options.instructions),
+      await answerQuestionsV3(client, jobData, questionList, trustIntelText, trustValues, generationModel, options.instructions, undefined, { title: options.previousJobTitle, speciality: options.previousSpeciality }),
       client.full_name
     )
     return {
@@ -1095,7 +1111,7 @@ Rules:
   if (previousRoleDuties.length < 5) {
     console.warn(`V3_DUTIES_FALLBACK notes gave ${previousRoleDuties.length} duties; generating the list separately`)
     try {
-      const generated = await generatePreviousRoleDuties(client, jobData, generationModel)
+      const generated = await generatePreviousRoleDuties(client, jobData, generationModel, { title: options.previousJobTitle, speciality: options.previousSpeciality })
       const cleaned = cleanDuties(generated).slice(0, 7)
       if (cleaned.length >= 5) previousRoleDuties = cleaned
     } catch (err) {
@@ -1159,7 +1175,7 @@ Rules:
 
   if (appMode === 'statement-questions' && questionList.length > 0) {
     const answers = await cleanNameFromStatementV3(
-      await answerQuestionsV3(client, jobData, questionList, trustIntelText, trustValues, generationModel, options.instructions, statement),
+      await answerQuestionsV3(client, jobData, questionList, trustIntelText, trustValues, generationModel, options.instructions, statement, { title: options.previousJobTitle, speciality: options.previousSpeciality }),
       client.full_name
     )
     statement = `${statement}\n\nApplication Questions\n\n${answers}`
@@ -1711,6 +1727,8 @@ async function generateParallel(
     openingTemplate?: '1' | '2' | '3' | '4' | '5'
     provider?: 'claude' | 'copilot'
     storyGateOverride?: boolean
+    previousJobTitle?: string
+    previousSpeciality?: string
   },
   region: 'scotland' | 'england-wales',
   style: '1' | '2'
@@ -2085,6 +2103,8 @@ export async function generateStatement(
     regionOverride?: 'england-wales' | 'scotland'
     provider?: 'claude' | 'copilot'
     storyGateOverride?: boolean
+    previousJobTitle?: string
+    previousSpeciality?: string
   } = {}
 ): Promise<{
   statement: string
@@ -2106,6 +2126,8 @@ export async function generateStatement(
     openingTemplate: options.openingTemplate,
     provider: options.provider,
     storyGateOverride: options.storyGateOverride,
+    previousJobTitle: options.previousJobTitle,
+    previousSpeciality: options.previousSpeciality,
   }
 
   if (region === 'scotland' || region === 'england-wales') {

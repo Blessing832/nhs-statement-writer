@@ -788,6 +788,8 @@ function GeneratePage() {
   const [regionOverride, setRegionOverride] = useState<'' | 'england-wales' | 'scotland'>('')
   const [pastedPersonSpec, setPastedPersonSpec] = useState('')
   const [writerNotes, setWriterNotes] = useState('')
+  const [previousJobTitle, setPreviousJobTitle] = useState('')
+  const [previousSpeciality, setPreviousSpeciality] = useState('')
   const [sparsePs, setSparsePs] = useState(false)
   const [downloadedDocs, setDownloadedDocs] = useState<string[]>([])
   const [cachedJobData, setCachedJobData] = useState<Record<string, unknown> | null>(null)
@@ -825,9 +827,9 @@ function GeneratePage() {
   useEffect(() => {
     if (!result || !clientCode) return
     try {
-      sessionStorage.setItem(`easeme_result_${clientCode}`, JSON.stringify({ result, jobData: cachedJobData, vacancyUrl }))
+      sessionStorage.setItem(`easeme_result_${clientCode}`, JSON.stringify({ result, jobData: cachedJobData, vacancyUrl, previousJobTitle, previousSpeciality }))
     } catch { /* storage full or unavailable */ }
-  }, [result, cachedJobData, vacancyUrl, clientCode])
+  }, [result, cachedJobData, vacancyUrl, previousJobTitle, previousSpeciality, clientCode])
 
   useEffect(() => {
     if (!clientCode) { router.push('/'); return }
@@ -840,6 +842,8 @@ function GeneratePage() {
         setResult(cleanResult(stored.result))
         setCachedJobData(stored.jobData ?? null)
         setVacancyUrl(stored.vacancyUrl ?? '')
+        setPreviousJobTitle(stored.previousJobTitle ?? '')
+        setPreviousSpeciality(stored.previousSpeciality ?? '')
       }
     } catch { /* storage unavailable or corrupt: start fresh */ }
     fetch(`/api/client-info?code=${encodeURIComponent(clientCode)}`)
@@ -948,6 +952,10 @@ function GeneratePage() {
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!previousJobTitle.trim() || !previousSpeciality.trim()) {
+      setError('Please enter your previous job title and the speciality before generating.')
+      return
+    }
     const hasText = jobDescText.trim().split(/\s+/).filter(Boolean).length >= 40
     const hasUrl = !!vacancyUrl.trim()
     if (!hasText && !hasUrl) {
@@ -980,7 +988,7 @@ function GeneratePage() {
 
     try {
       const { result: data, jobData } = await callGenerate(
-        { client_code: clientCode, vacancy_url: usedUrl, style, applicationMode, specificQuestions: questionsText() || undefined, bodyPattern: bodyPattern || undefined, openingTemplate: openingTemplate || undefined, pastedPersonSpec: pastedPersonSpec.trim() || undefined, instructions: writerNotes.trim() || undefined, regionOverride: regionOverride || undefined },
+        { client_code: clientCode, vacancy_url: usedUrl, style, applicationMode, specificQuestions: questionsText() || undefined, bodyPattern: bodyPattern || undefined, openingTemplate: openingTemplate || undefined, pastedPersonSpec: pastedPersonSpec.trim() || undefined, instructions: writerNotes.trim() || undefined, regionOverride: regionOverride || undefined, previousJobTitle: previousJobTitle.trim(), previousSpeciality: previousSpeciality.trim() },
         setLoadingStep,
         preloaded,
         controller.signal
@@ -1019,6 +1027,8 @@ function GeneratePage() {
           rewriteInstruction: rewriteInstruction.trim(),
           previousStatement: result.statement,
           bodyPattern: bodyPattern || undefined,
+          previousJobTitle: previousJobTitle.trim(),
+          previousSpeciality: previousSpeciality.trim(),
         },
         () => {},
         cachedJobData ?? undefined
@@ -1297,6 +1307,30 @@ function GeneratePage() {
                   </div>
                 )}
 
+                {/* Previous job: compulsory */}
+                <div>
+                  <p className="block text-sm font-medium text-gray-700 mb-1">
+                    Previous job <span className="text-red-500">*</span>
+                  </p>
+                  <p className="text-xs text-gray-500 mb-2">The job title and speciality your previous workplace will show in this statement. Both are required.</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="previous-job-title" className="block text-xs font-medium text-gray-600 mb-1">Previous job title</label>
+                      <input id="previous-job-title" type="text" required maxLength={120}
+                        value={previousJobTitle} onChange={(e) => { setPreviousJobTitle(e.target.value); setError('') }}
+                        placeholder="e.g. Theatre Senior Healthcare Assistant" disabled={loading}
+                        className="w-full px-3 py-2.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                    </div>
+                    <div>
+                      <label htmlFor="previous-speciality" className="block text-xs font-medium text-gray-600 mb-1">Speciality or unit</label>
+                      <input id="previous-speciality" type="text" required maxLength={120}
+                        value={previousSpeciality} onChange={(e) => { setPreviousSpeciality(e.target.value); setError('') }}
+                        placeholder="e.g. Operating theatres" disabled={loading}
+                        className="w-full px-3 py-2.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                    </div>
+                  </div>
+                </div>
+
                 {/* Writer notes */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1417,7 +1451,7 @@ function GeneratePage() {
                   {downloaded ? 'Downloaded!' : 'Download .doc'}
                 </button>
                 <button
-                  onClick={() => { try { sessionStorage.removeItem(`easeme_result_${clientCode}`) } catch { /* ignore */ } setResult(null); setShowRewrite(false); setRewriteInstruction(''); setVacancyUrl(''); setJobDescText(''); setPastedPersonSpec(''); setSparsePs(false); setDownloadedDocs([]); setSpecificQuestions(['']) }}
+                  onClick={() => { try { sessionStorage.removeItem(`easeme_result_${clientCode}`) } catch { /* ignore */ } setResult(null); setShowRewrite(false); setRewriteInstruction(''); setVacancyUrl(''); setJobDescText(''); setPastedPersonSpec(''); setSparsePs(false); setDownloadedDocs([]); setSpecificQuestions(['']); setPreviousJobTitle(''); setPreviousSpeciality('') }}
                   className="text-sm px-3 py-1.5 rounded font-medium cursor-pointer" style={{ border: '1px solid rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.8)' }}
                 >
                   New Statement
