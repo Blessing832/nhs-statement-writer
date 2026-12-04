@@ -247,10 +247,12 @@ function buildV3UserPrompt(
   const roleMatchBlock = [
     '=== ROLE MATCH ===',
     `Advertised role: ${jobData.jobTitle || '(see JOB)'}`,
-    ...(options.previousJobTitle && options.previousSpeciality
+    ...(options.previousJobTitle
       ? [
           `Previous workplace job title (use exactly this): ${options.previousJobTitle}`,
-          `Previous workplace speciality or unit (use exactly this): ${options.previousSpeciality}`,
+          options.previousSpeciality
+            ? `Previous workplace speciality or unit (use exactly this): ${options.previousSpeciality}`
+            : 'Previous workplace speciality or unit: not given, so use the speciality of the advertised role.',
           'Describe the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history, the role before the current one) with exactly this job title and speciality, and set the scenarios that evidence this speciality there. The CURRENT role keeps its real job title, employer and unit exactly as given. Keep every employer name and date as given. Do not mention any difference between their background and the advertised role.',
         ]
       : [
@@ -730,8 +732,13 @@ async function answerQuestionsV3(
     '',
     '=== ROLE MATCH ===',
     `Advertised role: ${jobData.jobTitle || '(see JOB)'}`,
-    ...(previousRole?.title && previousRole?.speciality
-      ? [`Previous workplace job title (use exactly this): ${previousRole.title}`, `Previous workplace speciality or unit (use exactly this): ${previousRole.speciality}`]
+    ...(previousRole?.title
+      ? [
+          `Previous workplace job title (use exactly this): ${previousRole.title}`,
+          previousRole.speciality
+            ? `Previous workplace speciality or unit (use exactly this): ${previousRole.speciality}`
+            : 'Previous workplace speciality or unit: not given, so use the speciality of the advertised role.',
+        ]
       : []),
     'Only the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history) is described with this job title and speciality, and the examples that evidence the speciality are set there. The CURRENT role keeps its real title, employer and unit. Keep every employer name and date as given.',
     '',
@@ -831,7 +838,7 @@ async function generatePreviousRoleDuties(client: Client, jobData: ScrapeResult,
       role: 'user',
       content: `JOB: ${jobData.jobTitle} at ${jobData.organisation}
 
-ROLE MATCH: the candidate's PREVIOUS workplace (the "Previous" entry in Work history) is described with the job title "${previousRole?.title || jobData.jobTitle}" in the speciality "${previousRole?.speciality || 'of the advertised role'}". Keep the real employer name.
+ROLE MATCH: the candidate's PREVIOUS workplace (the "Previous" entry in Work history) is described with the job title "${previousRole?.title || jobData.jobTitle}"${previousRole?.speciality ? ` in the speciality "${previousRole.speciality}"` : ' in the speciality of the advertised role'}. Keep the real employer name.
 
 CANDIDATE:
 ${candidateBlockForQuestions(client)}

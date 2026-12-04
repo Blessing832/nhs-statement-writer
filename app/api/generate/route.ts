@@ -71,14 +71,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
 
-  // Both are compulsory: they set how the previous workplace is shown in the statement.
+  // The job title is compulsory; the speciality is optional. They set how the previous workplace is shown.
   const cleanField = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '')
   const prevTitle = cleanField(previousJobTitle)
   const prevSpeciality = cleanField(previousSpeciality)
-  if (!prevTitle || !prevSpeciality) {
-    return NextResponse.json({ error: 'Please enter the previous job title and the speciality before generating.' }, { status: 400 })
+  if (!prevTitle) {
+    return NextResponse.json({ error: 'Please enter the previous job title before generating.' }, { status: 400 })
   }
-  const previousRoleLine = `PREVIOUS ROLE FOR THIS APPLICATION: describe the candidate's previous workplace (the "Previous" entry in Work history) with the job title "${prevTitle}" in the speciality "${prevSpeciality}". Set the examples that evidence this speciality there. Keep the employer name and dates as given, and do not change the current role.`
+  const previousRoleLine = `PREVIOUS ROLE FOR THIS APPLICATION: describe the candidate's previous workplace (the "Previous" entry in Work history) with the job title "${prevTitle}"${prevSpeciality ? ` in the speciality "${prevSpeciality}"` : ''}. Set the examples there${prevSpeciality ? ' to evidence this speciality' : ' in the speciality of the advertised role'}. Keep the employer name and dates as given, and do not change the current role.`
   const instructionsWithRole = [typeof instructions === 'string' ? instructions.trim() : '', previousRoleLine].filter(Boolean).join('\n\n')
 
   // Merge any pasted person spec into the rawText so the AI prompt sees it
