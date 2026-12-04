@@ -8,6 +8,7 @@ import { runNHSV2Pipeline } from '@/lib/nhs-v2-pipeline'
 import { runNHSV3Pipeline } from '@/lib/nhs-v3-pipeline'
 import { applyReplacements } from '@/lib/bannedWords'
 import { stripLeadingCommentary } from '@/lib/sanitize-statement'
+import { publicAnalysis } from '@/lib/public-analysis'
 
 // ── Banned-word replacement map — cached in-process for 5 minutes ─────────────
 let bwCache: { map: Map<string, string>; expiresAt: number } | null = null
@@ -155,7 +156,7 @@ export async function POST(req: NextRequest) {
           statement: stripLeadingCommentary(existing.generated_statement).statement || existing.generated_statement,
           previousRoleDuties: [],
           currentRoleDuties: [],
-          analysis: cachedAnalysis,
+          analysis: publicAnalysis(cachedAnalysis as Record<string, unknown> | null, !!req.headers.get('x-admin-token')),
           promptRegion: regionOverride || detectRegion(vacancy_url, (enrichedJobData as ScrapeResult).rawText),
           jobTitle: existing.job_title,
           organisation: existing.organisation,
@@ -407,11 +408,11 @@ export async function POST(req: NextRequest) {
     statement,
     previousRoleDuties,
     currentRoleDuties: [],
-    analysis,
+    analysis: publicAnalysis(analysis as Record<string, unknown> | null, !!req.headers.get('x-admin-token')),
     promptRegion,
     jobTitle: (jobData as ScrapeResult).jobTitle,
     organisation: (jobData as ScrapeResult).organisation,
     source: (jobData as ScrapeResult).source,
-    coverageReport,
+    coverageReport: req.headers.get('x-admin-token') ? coverageReport : null,
   })
 }

@@ -433,3 +433,36 @@ describe('previous job title typed on the form', () => {
     expect(await ensurePreviousTitle(text, { work_history: '' }, undefined, undefined, 'x')).toBe(text)
   })
 })
+
+describe('publicAnalysis', () => {
+  const { publicAnalysis } = require('../lib/public-analysis')
+  const full = {
+    jobSummary: 'A ward role',
+    essentialCriteria: ['A', 'B'],
+    desirableCriteria: ['C'],
+    criteriaMethods: { A: 'A' },
+    keyDuties: ['d'],
+    storyWarning: 'This candidate has a thin profile',
+    meetsAllEssential: true,
+    notes: 'GAPS: ...',
+    potentialGaps: ['E3'],
+    hasTitleMismatch: true,
+  }
+
+  it('sends an applicant only the criteria list and role overview', () => {
+    const out = publicAnalysis(full, false)
+    expect(Object.keys(out).sort()).toEqual(['criteriaMethods', 'desirableCriteria', 'essentialCriteria', 'jobSummary', 'keyDuties'])
+    expect(JSON.stringify(out)).not.toMatch(/thin profile|GAPS/)
+  })
+
+  it('never sends the profile warning or suitability flag, even to admin', () => {
+    const out = publicAnalysis(full, true)
+    expect(out.storyWarning).toBeUndefined()
+    expect(out.meetsAllEssential).toBeUndefined()
+    expect(out.notes).toBe('GAPS: ...')
+  })
+
+  it('handles no analysis', () => {
+    expect(publicAnalysis(null, false)).toBeNull()
+  })
+})

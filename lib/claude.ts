@@ -1269,7 +1269,6 @@ Rules:
       notesParsed: parsedNotes,
       hasTitleMismatch,
       promptVersion: 'v3',
-      storyWarning,
     } : null,
     promptRegion: 'england-wales',
     rawStatement: rawStatementFull,

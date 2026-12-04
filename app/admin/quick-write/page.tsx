@@ -91,17 +91,6 @@ function AnalysisPanel({ analysis, region }: { analysis: StatementAnalysis | nul
   const desirable = analysis.desirableCriteria ?? []
   return (
     <div className="space-y-5 text-sm">
-      {analysis.meetsAllEssential && (
-        <div className="rounded-md bg-green-50 border border-green-200 px-3 py-2 text-green-800 text-xs font-medium">
-          All essential criteria met
-        </div>
-      )}
-      {analysis.enhancedPreviousTitle && region !== 'scotland' && (
-        <div className="rounded-md bg-blue-50 border border-blue-200 px-3 py-2">
-          <p className="text-xs text-blue-600 font-medium mb-0.5">Enhanced Previous Title</p>
-          <p className="text-blue-800 font-semibold text-sm">{analysis.enhancedPreviousTitle}</p>
-        </div>
-      )}
       {analysis.jobSummary && region !== 'scotland' && (
         <Section title="Role Overview">
           <p className="text-gray-600 leading-relaxed text-sm">{analysis.jobSummary}</p>
@@ -610,14 +599,8 @@ export default function QuickWritePage() {
             {/* LEFT: Analysis sidebar */}
             <div className="md:w-80 md:flex-shrink-0 border-b md:border-b-0 md:border-r border-gray-200 bg-white overflow-y-auto">
               <div className="p-5">
-                {result.analysis?.storyWarning && (
-                  <div className="bg-amber-50 border border-amber-300 rounded-md p-3 mb-4">
-                    <p className="text-sm text-amber-800 font-semibold">⚠ Thin profile</p>
-                    <p className="text-xs text-amber-700 mt-1">{result.analysis.storyWarning}</p>
-                  </div>
-                )}
                 <h3 className="font-bold text-gray-800 mb-4 text-sm uppercase tracking-wide pb-2 border-b border-gray-100">
-                  {result.promptRegion === 'scotland' ? 'Person Specification' : 'Pre-Writing Analysis'}
+                  Person Specification
                 </h3>
                 <AnalysisPanel analysis={result.analysis} region={result.promptRegion} />
 
