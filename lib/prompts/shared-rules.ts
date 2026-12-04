@@ -8,7 +8,7 @@ export const SHARED_ACCURACY_RULES = `CLINICAL ACCURACY
 CONSISTENCY
 - If a story is reused across the statement and the question answers, keep the same details, setting, people and outcome every time.
 - Keep each example tied to the correct employer. Never move a story from one job to another.
-- Keep the current role's job title, employer and unit exactly as given. Only the previous workplace is described with the advertised job title and speciality, as set out in the JOB TITLE RULE. Keep every employer name and date as given.
+- Keep the current role's job title, employer and unit exactly as given. Only the previous workplace is described with the PREVIOUS JOB TITLE and SPECIALITY typed in for this application (see ROLE MATCH), exactly as typed and in every place it appears, as set out in the JOB TITLE RULE. Keep every employer name and date as given.
 - Before finishing, cross-check everything you have written for contradictions in names, roles, escalation routes and outcomes.
 
 QUALIFICATIONS

@@ -408,3 +408,28 @@ describe('new phrase detectors', () => {
     expect(words('Welsh is listed as a desirable skill and I am willing to learn.')).toContain('spec-echo')
   })
 })
+
+describe('previous job title typed on the form', () => {
+  const { getEnglandWalesV3Prompt } = require('../lib/prompts/england-wales-v3')
+  const { getEnglandWalesQuestionsPrompt } = require('../lib/prompts/england-wales-questions')
+  const { ensurePreviousTitle } = require('../lib/claude')
+
+  it('tells both writers to use the typed title as the previous workplace title everywhere', () => {
+    for (const p of [getEnglandWalesV3Prompt(), getEnglandWalesQuestionsPrompt()]) {
+      expect(p).toContain('PREVIOUS JOB TITLE')
+      expect(p).toMatch(/word for word/)
+    }
+    expect(getEnglandWalesV3Prompt()).toMatch(/duties list/)
+    expect(getEnglandWalesV3Prompt()).toMatch(/never use two different titles/i)
+  })
+
+  it('leaves a statement alone when the title is already in it', async () => {
+    const text = 'I worked as a Theatre Senior Healthcare Assistant at Victory Medical Centre.\n\nSecond paragraph.'
+    expect(await ensurePreviousTitle(text, { work_history: 'Previous: Victory Medical Centre' }, 'theatre senior healthcare assistant', undefined, 'x')).toBe(text)
+  })
+
+  it('does nothing when no title was given', async () => {
+    const text = 'I worked on a ward.'
+    expect(await ensurePreviousTitle(text, { work_history: '' }, undefined, undefined, 'x')).toBe(text)
+  })
+})

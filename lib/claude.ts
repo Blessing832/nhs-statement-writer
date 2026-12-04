@@ -249,10 +249,10 @@ function buildV3UserPrompt(
     `Advertised role: ${jobData.jobTitle || '(see JOB)'}`,
     ...(options.previousJobTitle
       ? [
-          `Previous workplace job title (use exactly this): ${options.previousJobTitle}`,
+          `PREVIOUS JOB TITLE (use these exact words as the title of the previous workplace everywhere it is mentioned): ${options.previousJobTitle}`,
           options.previousSpeciality
-            ? `Previous workplace speciality or unit (use exactly this): ${options.previousSpeciality}`
-            : 'Previous workplace speciality or unit: not given, so use the speciality of the advertised role.',
+            ? `SPECIALITY (use these exact words): ${options.previousSpeciality}`
+            : 'SPECIALITY: not given, so use the speciality of the advertised role.',
           'Describe the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history, the role before the current one) with exactly this job title and speciality, and set the scenarios that evidence this speciality there. The CURRENT role keeps its real job title, employer and unit exactly as given. Keep every employer name and date as given. Do not mention any difference between their background and the advertised role.',
         ]
       : [
@@ -734,10 +734,10 @@ async function answerQuestionsV3(
     `Advertised role: ${jobData.jobTitle || '(see JOB)'}`,
     ...(previousRole?.title
       ? [
-          `Previous workplace job title (use exactly this): ${previousRole.title}`,
+          `PREVIOUS JOB TITLE (use these exact words as the title of the previous workplace in every answer): ${previousRole.title}`,
           previousRole.speciality
-            ? `Previous workplace speciality or unit (use exactly this): ${previousRole.speciality}`
-            : 'Previous workplace speciality or unit: not given, so use the speciality of the advertised role.',
+            ? `SPECIALITY (use these exact words): ${previousRole.speciality}`
+            : 'SPECIALITY: not given, so use the speciality of the advertised role.',
         ]
       : []),
     'Only the candidate\'s PREVIOUS workplace (the "Previous" entry in Work history) is described with this job title and speciality, and the examples that evidence the speciality are set there. The CURRENT role keeps its real title, employer and unit. Keep every employer name and date as given.',
@@ -857,6 +857,67 @@ Rules: every duty in past tense; begin each with a strong past-tense action verb
       .map((d: string) => tidyAnswers(d))
       .slice(0, 8)
   } catch { return [] }
+}
+
+// The previous workplace must carry the job title typed in for this application. If the
+// writer left it out or changed it, fix the paragraphs that describe that workplace.
+export async function ensurePreviousTitle(
+  statement: string,
+  client: Client,
+  title: string | undefined,
+  speciality: string | undefined,
+  model: string
+): Promise<string> {
+  if (!title) return statement
+  const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ')
+  if (norm(statement).includes(norm(title))) return statement
+
+  console.warn(`V3_PREV_TITLE_MISSING title="${title}"`)
+  const paragraphs = statement.split(/\n\n+/)
+  const match = (client.work_history ?? '').match(/previous[^:\n]*:\s*([^\n]+)/i)
+  const employer = match ? match[1].split(/\s[–—-]\s|\s\(|,/)[0].trim() : ''
+  let indexes = employer.length >= 4
+    ? paragraphs.map((p, i) => (p.toLowerCase().includes(employer.toLowerCase()) ? i : -1)).filter(i => i >= 0)
+    : []
+  if (indexes.length === 0) {
+    indexes = paragraphs.map((p, i) => ({ p, i })).filter(x => !isHeadingParagraph(x.p)).slice(0, 2).map(x => x.i)
+  }
+  indexes = indexes.slice(0, 3)
+  if (indexes.length === 0) return statement
+
+  try {
+    const msg = await anthropic.messages.create({
+      model,
+      max_tokens: 1500,
+      temperature: 0.3,
+      system: 'You are a precise text editor. Reply with JSON only.',
+      messages: [{
+        role: 'user',
+        content: `The candidate's PREVIOUS workplace${employer ? ` (${employer})` : ''} must be described with the job title "${title}"${speciality ? ` in the speciality "${speciality}"` : ''}.\n\nIn each numbered paragraph below, wherever the previous workplace's job title or role is mentioned, make it read exactly "${title}". If a paragraph describes the previous role without stating a title, add it once, naturally (for example "I worked as a ${title}${employer ? ` at ${employer}` : ''}"). Do not touch the current role. Change nothing else.\n\nReturn {"edits":[{"paragraph":<number>,"text":"<full corrected paragraph>"}]}\n\n${indexes.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n')}`,
+      }],
+    } as MessageCreateParamsNonStreaming, { timeout: 60000 })
+    const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
+    const json = text.match(/\{[\s\S]*\}/)
+    const edits: Array<{ paragraph?: number; text?: string }> = json ? (JSON.parse(json[0]).edits ?? []) : []
+    const next = [...paragraphs]
+    for (const e of edits) {
+      const i = (e.paragraph ?? 0) - 1
+      const t = tidyAnswers(e.text ?? '')
+      if (!indexes.includes(i) || !t) continue
+      const ratio = t.length / Math.max(1, paragraphs[i].length)
+      if (ratio < 0.7 || ratio > 1.4) continue
+      next[i] = t
+    }
+    const fixed = next.join('\n\n')
+    if (norm(fixed).includes(norm(title))) {
+      console.log('V3_PREV_TITLE_FIXED')
+      return fixed
+    }
+    console.warn('V3_PREV_TITLE_STILL_MISSING after fix')
+  } catch (err) {
+    console.warn('V3_PREV_TITLE fix failed (non-fatal):', err instanceof Error ? err.message : err)
+  }
+  return statement
 }
 
 async function generateParallelV3(
@@ -1168,6 +1229,7 @@ Rules:
 
   // ── Name / placeholder check ───────────────────────────────────────────────
   statement = await cleanNameFromStatementV3(statement, client.full_name)
+  statement = await ensurePreviousTitle(statement, client, options.previousJobTitle, options.previousSpeciality, generationModel)
 
   statement = fixKnownSpellings(statement)
 

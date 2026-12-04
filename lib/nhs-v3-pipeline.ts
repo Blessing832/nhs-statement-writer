@@ -28,7 +28,7 @@ RULES
 - Match the surrounding voice: first person, plain British English, short sentences, the words a working nurse or healthcare assistant would use. No em dashes, no bullet points, no bold, no criterion ids.
 - A rewritten paragraph must stay under 150 words.
 - Do not mention the person specification or criteria. No "not X but Y" or "X is not Y, it is Z" constructions. Do not end a paragraph on a lesson sentence ("that experience reinforced..."). No stock metaphors (thread, grounding, underpin, second nature).
-- Never state a qualification, course, registration or employer that is not in CANDIDATE FACTS. Only the candidate's PREVIOUS role is presented with the advertised job title and speciality; keep it that way. Never change the current role's title, employer or unit. Do not mention any difference.
+- Never state a qualification, course, registration or employer that is not in CANDIDATE FACTS. Only the candidate's PREVIOUS role is presented with the job title (and speciality) given on the PREVIOUS ROLE FOR THIS APPLICATION line, or the advertised job title if none is given; use those exact words every time that role is mentioned and keep it that way. Never change the current role's title, employer or unit. Do not mention any difference.
 - For children under 16 use PEWS, never NEWS2 (NEWS2 only as an adult tool or a completed course). Do not echo the person specification wording.
 - Never rewrite a heading. Rewrite at most ${MAX_PATCHED_PARAGRAPHS} paragraphs. Leave every other paragraph alone.
 
@@ -85,7 +85,8 @@ function buildCandidateFacts(client: Client): string {
 export async function runNHSV3Pipeline(
   statement: string,
   analysis: StatementAnalysis,
-  client: Client
+  client: Client,
+  previousRole?: { title?: string; speciality?: string }
 ): Promise<CoverageReport> {
   const auditorPrompt = readPromptFile('nhs_v3_auditor_prompt.md')
 
@@ -124,8 +125,11 @@ export async function runNHSV3Pipeline(
 
   // ── First audit ────────────────────────────────────────────────────────────
   const candidateFacts = buildCandidateFacts(client)
+  const previousRoleLine = previousRole?.title
+    ? `PREVIOUS ROLE FOR THIS APPLICATION: job title "${previousRole.title}"${previousRole.speciality ? `, speciality "${previousRole.speciality}"` : ''}\n\n`
+    : ''
   const buildAuditMsg = (text: string) =>
-    `PERSON SPECIFICATION:\n${criteriaText}\n\nCANDIDATE FACTS:\n${candidateFacts}\n\nSTATEMENT:\n${text}`
+    `${previousRoleLine}PERSON SPECIFICATION:\n${criteriaText}\n\nCANDIDATE FACTS:\n${candidateFacts}\n\nSTATEMENT:\n${text}`
   const userMsg = buildAuditMsg(statement)
 
   const auditMsg = await anthropic.messages.create({
@@ -206,7 +210,7 @@ export async function runNHSV3Pipeline(
         system: PATCH_SYSTEM,
         messages: [{
           role: 'user',
-          content: `CRITERIA TO FIX:\n${failingLines.join('\n')}\n\nCANDIDATE FACTS:\n${candidateFacts}\n\nSTATEMENT PARAGRAPHS:\n${numbered}`,
+          content: `${previousRoleLine}CRITERIA TO FIX:\n${failingLines.join('\n')}\n\nCANDIDATE FACTS:\n${candidateFacts}\n\nSTATEMENT PARAGRAPHS:\n${numbered}`,
         }],
       }, { timeout: 90000 })
       tokenUsage.patchInputTokens += patchMsg.usage.input_tokens

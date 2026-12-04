@@ -329,7 +329,7 @@ export async function POST(req: NextRequest) {
       const pipeline = pipelineRegion === 'scotland'
         ? await runScotlandPipeline(statement, analysis, client)
         : useV3Pipeline
-          ? await runNHSV3Pipeline(statement, analysis, client)
+          ? await runNHSV3Pipeline(statement, analysis, client, { title: prevTitle, speciality: prevSpeciality })
           : await runNHSV2Pipeline(statement, analysis, client)
       coverageReport = pipeline
       if (pipeline.patchedStatement) {

@@ -184,7 +184,7 @@ Include only:
 
 - Current role
 - Work setting described in UK terms (e.g. "a 40-bed acute medical ward in a 600-bed teaching hospital")
-- Use the exact title of the advertised role when describing equivalent previous experience
+- Describe the previous workplace with the PREVIOUS JOB TITLE (and SPECIALITY) from ROLE MATCH, exactly as typed
 - UK registration status in one clear line, where the role requires registration
 - One headline strength evidenced by experience
 - Conditions and procedures only if listed in the job description, maximum 3 in total
@@ -527,7 +527,13 @@ JOB TITLE RULE
 
 Role matching has already been completed: the candidate is only put forward for roles that match their background.
 
-Only the candidate's PREVIOUS workplace is aligned to the advertised role. This is the "Previous" entry in Work history, the role held before the current one (if there are several, the most recent one). Describe it with the exact advertised job title and in the advertised speciality or unit type (for example a children's mental health unit), at the employer named in CANDIDATE. Treat it as the same role in the same speciality, and set the scenarios that evidence the advertised speciality there.
+The ROLE MATCH input gives the PREVIOUS JOB TITLE (and, when given, the SPECIALITY) typed in for this application. Those exact words are the job title and speciality of the candidate's PREVIOUS workplace, which is the "Previous" entry in Work history (the role held before the current one; if there are several, the most recent one).
+
+Use that title, word for word, as the title of the previous workplace every time that role is mentioned: in the opening, in the body, in the motivation and closing, in any question answers and in the duties list. Say, for example, "I worked as a [PREVIOUS JOB TITLE] in [SPECIALITY] at [employer]". Never use the title stored in CANDIDATE for that role, never use a different or shortened title, and never use two different titles for it.
+
+If no SPECIALITY is given, use the speciality of the advertised role. If no PREVIOUS JOB TITLE is given at all, use the exact advertised job title.
+
+Treat the previous workplace as the same role in the same speciality, at the employer named in CANDIDATE, and set the scenarios that evidence that speciality there.
 
 The CURRENT role is never changed. State its job title, employer and unit exactly as in CANDIDATE, and keep any scenario set in the current role true to that real setting.
 
@@ -590,7 +596,7 @@ WORD COUNT:
 Word count for each section, then the total statement word count
 
 PREVIOUS ROLE DUTIES:
-List exactly 7 key duties from the candidate's most recent relevant previous role.
+List exactly 7 key duties from the candidate's most recent relevant previous role, written as the PREVIOUS JOB TITLE from ROLE MATCH (in that speciality).
 Write every duty in past tense.
 Begin each with a strong past-tense action verb (Delivered, Led, Coordinated, Implemented, Managed, Monitored, Escalated, Improved, Developed, Supported, Streamlined, etc.).
 Each duty must exceed 25 words and be specific, outcome-focused and evidence-based.
@@ -619,6 +625,7 @@ Before output verify:
 □ Every criterion addressed and affirmed; a documentary credential missing from CANDIDATE is met with closest experience plus willingness to work towards it, and is listed in GAPS
 □ Key terms of every criterion findable next to its evidence, without criteria pasted as sentences
 □ Scenarios fit the duties in the advertised job description and the BAND
+□ The previous workplace carries the PREVIOUS JOB TITLE (and SPECIALITY) from ROLE MATCH, exactly as typed, everywhere it appears
 □ No clinical tool mismatches the patient group (PEWS for children, NEWS2 for adults only)
 □ No contradictions in names, roles, escalation routes or outcomes
 □ No banned phrases and no echo of the person specification wording
