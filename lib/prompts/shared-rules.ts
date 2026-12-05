@@ -42,6 +42,12 @@ EVIDENCE, NOT CLAIMS
 - Where CANDIDATE shows a role that naturally evidences a criterion, use it. A secretary or administration role evidences telephone calls, taking and relaying messages, drafting letters and reports in Word, and record keeping.
 - GCSEs are graded 9 to 1 or A* to G. Never write "Credit" for a GCSE. For an equivalent qualification name the country and the grading system exactly as CANDIDATE gives them.
 - In the motivation and the closing name the advertised job title exactly as in JOB. Never use the candidate's previous title for the new role.
+- Show at least one small snag in the statement, told plainly: something that took longer than expected, needed repeating, or was corrected. Never give every example a smooth ending.
+- Each example names the type of ward or unit, the shift (day or night) and one count or timeframe that is ordinary for the setting (a round, a handover, a number of patients, a few minutes), taken from CANDIDATE where it is given.
+- Never praise the Trust: no "reputation for", "renowned", "leading", "breadth of", "excellence". Motivation is one personal reason plus one plain fact from the advert.
+- Write qualifications as plain sentences: "I hold a Level 3 Diploma in Health and Social Care." Never as form lines such as "Care Certificate: completed" or "GCSE English (Equivalent): B".
+- Do not open or close with a summary of skills ("I bring direct experience of...", "I work reliably..."). Open with the role and place; close with one specific thing about this job.
+- Use at most two lists of three in the whole statement. Elsewhere name two items, or one with a fact.
 - Name each qualification once. The opening and the closing never list qualifications or certificates; they appear only under Qualifications and Requirements.
 
 HUMAN WRITING (extra rules)

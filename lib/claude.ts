@@ -371,7 +371,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes } from './sanitize-statement'
+import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength } from './sanitize-statement'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -412,6 +412,10 @@ const V3_ORDINARY_NHS_WORDS = new Set([
 ])
 
 const V3_TELL_DESCRIPTIONS: Record<string, string> = {
+  'summary-claim': 'a summary claim of skills (replace it with one specific fact about the candidate or the job, or cut it)',
+  'trust-praise': 'praise of the Trust (replace it with one plain fact from the advert or a personal reason)',
+  'form-line': 'a form-style line (write a plain sentence such as "I hold a Level 3 Diploma in Health and Social Care.")',
+  'triple-list': 'a list of three qualities (name two things, or one with a fact)',
   'claim-phrase': 'a claim stated as a habit (replace it with what the candidate did in one real situation)',
   'claim-ending': 'a sentence that states what the approach "ensures" or "means" (end on what happened instead)',
   'gcse-credit': 'a GCSE graded "Credit" (GCSEs are graded 9 to 1 or A* to G; name the country and system for an equivalent)',
@@ -483,6 +487,9 @@ async function applyV3WordFilter(
   for (const s of findCriterionEchoes(sentences, [...essentialCriteria, ...desirableCriteria])) {
     flag(s, V3_TELL_DESCRIPTIONS['criterion-echo'])
   }
+
+  // At most two lists of three in the whole statement.
+  for (const s of findTripleLists(sentences)) flag(s, V3_TELL_DESCRIPTIONS['triple-list'])
 
   // Only one sentence in the statement may start with an -ing word.
   const NOT_GERUND = /^(during|morning|evening|nursing|something|anything|everything|nothing|following|including|regarding|according|beginning|building|ceiling|training)$/i
@@ -902,6 +909,31 @@ Rules: every duty in past tense; begin each with a strong past-tense action verb
 
 // The previous workplace must carry the job title typed in for this application. If the
 // writer left it out or changed it, fix the paragraphs that describe that workplace.
+// When every body paragraph is about the same length the statement reads as machine-made. Cut the two
+// longest paragraphs down, using the existing trim (it only removes words, it never adds facts).
+async function varyParagraphLengths(statement: string, essential: string[], desirable: string[]): Promise<string> {
+  const paragraphs = statement.split(/\n\n+/)
+  const content = paragraphs.map((p, i) => ({ p, i })).filter(x => !isHeadingParagraph(x.p))
+  // skip the opening and the last three (motivation, values reflection, closing)
+  const body = content.slice(1, -3)
+  const lengths = body.map(x => x.p.trim().split(/\s+/).filter(Boolean).length)
+  if (!isUniformLength(lengths)) return statement
+
+  const longest = [...body].sort((a, b) => b.p.length - a.p.length).slice(0, 2)
+  console.log(`V3_RHYTHM uniform body lengths ${lengths.join(',')}: shortening ${longest.length} paragraphs`)
+  const next = [...paragraphs]
+  await Promise.all(longest.map(async ({ p, i }) => {
+    const words = p.trim().split(/\s+/).filter(Boolean).length
+    const target = Math.max(45, Math.round(words * 0.6))
+    try {
+      const shorter = await rewriteParagraphToLimit(p, target, findCriterionPhrasesInParagraph(p, essential, desirable))
+      const w = shorter.trim().split(/\s+/).filter(Boolean).length
+      if (w >= 30 && w <= target * 1.2) next[i] = shorter
+    } catch { /* keep the original paragraph */ }
+  }))
+  return next.join('\n\n')
+}
+
 export async function ensurePreviousTitle(
   statement: string,
   client: Client,
@@ -1235,6 +1267,7 @@ async function generateParallelV3(
   }
 
   // ── Name / placeholder check ───────────────────────────────────────────────
+  statement = await varyParagraphLengths(statement, essentialCriteria, desirableCriteria)
   statement = await cleanNameFromStatementV3(statement, client.full_name)
   statement = await ensurePreviousTitle(statement, client, options.previousJobTitle, options.previousSpeciality, generationModel)
   statement = cleanPunctuation(statement)

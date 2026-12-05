@@ -199,7 +199,7 @@ STYLE 1
 
 Use 4 to 6 headings after the opening. Build each heading from the person specification's own wording for the criteria beneath it (for example "Ability to prioritise workload", or "Safeguarding and data protection"), so a shortlister can find a criterion from the heading alone. Do not use stock headings such as "Relevant Clinical Experience".
 
-Put the short factual criteria (see SHORT FACTUAL CRITERIA in the input: qualifications, GCSEs, registration, DBS, driving licence, certificates, shift pattern, weekends and bank holidays) in the first section, headed "Qualifications and Requirements". One plain line each, stated once, only if the candidate has stated them. Never repeat them elsewhere and never place them in the closing.
+Put the short factual criteria (see SHORT FACTUAL CRITERIA in the input: qualifications, GCSEs, registration, DBS, driving licence, certificates, shift pattern, weekends and bank holidays) in the first section, headed "Qualifications and Requirements". One plain sentence each (for example "I hold a Level 3 Diploma in Health and Social Care."), never a form line such as "Care Certificate: completed". Stated once, only if the candidate has stated them. Never repeat them elsewhere and never place them in the closing.
 
 Follow the order of criteria in the person specification.
 

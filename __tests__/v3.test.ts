@@ -601,3 +601,50 @@ describe('evidence, not claims: detectors from the reviewed statement', () => {
     }
   })
 })
+
+describe('remaining AI-writing tells', () => {
+  const words = (s: string) => scanBanned(s, { all: true }).map(h => h.word)
+  const { findTripleLists, isUniformLength } = require('../lib/sanitize-statement')
+
+  it('flags summary claims at the start or end', () => {
+    expect(words('I bring direct experience of observations, record keeping and multidisciplinary working.')).toContain('summary-claim')
+    expect(words('I work reliably under delegation and communicate clearly.')).toContain('summary-claim')
+  })
+
+  it('flags praise of the Trust', () => {
+    expect(words("King's College Hospital's reputation for acute medical care is what drew me to apply.")).toContain('trust-praise')
+    expect(words('I want to work on a ward with the breadth of specialties it offers.')).toContain('trust-praise')
+  })
+
+  it('flags form-style qualification lines but not plain sentences', () => {
+    expect(words('National Care Certificate: completed.')).toContain('form-line')
+    expect(words('GCSE English Language (Equivalent): B.')).toContain('form-line')
+    expect(words('I hold a Level 3 Diploma in Health and Social Care.')).toEqual([])
+  })
+
+  it('allows two lists of three and returns the rest', () => {
+    const s = [
+      'The team is inclusive, kind and hard working.',
+      'I am calm, careful and thorough.',
+      'She is patient, honest and reliable.',
+      'I took bloods and checked the chart.',
+    ]
+    expect(findTripleLists(s)).toEqual(['She is patient, honest and reliable.'])
+  })
+
+  it('detects paragraphs that are all the same length', () => {
+    expect(isUniformLength([110, 118, 125, 120, 115])).toBe(true)
+    expect(isUniformLength([60, 125, 90, 140, 75])).toBe(false)
+    expect(isUniformLength([110, 118])).toBe(false)
+  })
+
+  it('puts the snag and plain-qualification rules in both prompts', () => {
+    const { getEnglandWalesV3Prompt } = require('../lib/prompts/england-wales-v3')
+    const { getEnglandWalesQuestionsPrompt } = require('../lib/prompts/england-wales-questions')
+    for (const p of [getEnglandWalesV3Prompt(), getEnglandWalesQuestionsPrompt()]) {
+      expect(p).toContain('small snag')
+      expect(p).toContain('Never praise the Trust')
+      expect(p).toContain('Care Certificate: completed')
+    }
+  })
+})

@@ -60,3 +60,20 @@ export function findCriterionEchoes(sentences: string[], criteria: string[]): st
     return false
   })
 }
+
+// A list of three single words ("inclusive, kind and hard working" style). The writer may use two in a
+// statement; every one after that is returned so it can be rewritten.
+export function findTripleLists(sentences: string[], allowed = 2): string[] {
+  const triple = /\b[a-z]{3,}, [a-z]{3,},? and [a-z]{3,}\b/i
+  const found = sentences.filter(s => triple.test(s))
+  return found.slice(allowed)
+}
+
+// True when the body paragraphs are all roughly the same length, which reads as machine-made.
+export function isUniformLength(lengths: number[]): boolean {
+  if (lengths.length < 4) return false
+  const max = Math.max(...lengths)
+  const min = Math.min(...lengths)
+  const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length
+  return max - min <= 30 && mean >= 70
+}
