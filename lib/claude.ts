@@ -371,7 +371,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { stripLeadingCommentary } from './sanitize-statement'
+import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes } from './sanitize-statement'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -407,11 +407,18 @@ async function enforceWordCountV3(text: string, attempt = 0): Promise<string> {
 const V3_ORDINARY_NHS_WORDS = new Set([
   'ensure', 'maintain', 'implement', 'liaise', 'collaborate', 'reflect', 'enhance',
   'holistic', 'comprehensive', 'dedicated', 'compassionate', 'vital', 'crucial',
-  'additionally', 'at all times', 'in relation to', 'in order to', 'attention to detail',
+  'additionally', 'in relation to', 'in order to', 'attention to detail',
   'This resulted in', 'This led to', 'As a result', 'not only',
 ])
 
 const V3_TELL_DESCRIPTIONS: Record<string, string> = {
+  'claim-phrase': 'a claim stated as a habit (replace it with what the candidate did in one real situation)',
+  'claim-ending': 'a sentence that states what the approach "ensures" or "means" (end on what happened instead)',
+  'gcse-credit': 'a GCSE graded "Credit" (GCSEs are graded 9 to 1 or A* to G; name the country and system for an equivalent)',
+  'internal-external': 'saying whether the candidate is an internal or external applicant (remove it)',
+  'dbs-claim': 'a DBS consent or "no concerns" claim (remove it, or say only that the check will be completed as required)',
+  'criterion-echo': 'wording copied from the person specification (keep the key terms, but write what the candidate did, tied to a fact)',
+  'at all times': 'the absolute "at all times" (give one specific example instead)',
   'banned-phrase': 'a stock phrase (say the plain thing, with a concrete detail)',
   'genuine': 'the word genuine or genuinely',
   'spec-echo': 'repeating the person specification wording (describe the candidate\'s own work instead)',
@@ -446,7 +453,7 @@ async function applyV3WordFilter(
 
   // Sentences flagged by the built-in tell list. Ordinary NHS vocabulary is left alone:
   // rewriting it costs a model call and makes the text sound less like a healthcare worker.
-  const staticHits = scanBanned(statement)
+  const staticHits = scanBanned(statement, { all: true })
     .filter(h => !V3_ORDINARY_NHS_WORDS.has(h.word))
     .filter(h => !inCriterion(h.found) && !inCriterion(h.word))
 
@@ -470,6 +477,11 @@ async function applyV3WordFilter(
         flag(s, 'NEWS2, which is an adult tool (use PEWS for children under 16)')
       }
     }
+  }
+
+  // A sentence that repeats a long run of the person specification word for word is a claim, not evidence.
+  for (const s of findCriterionEchoes(sentences, [...essentialCriteria, ...desirableCriteria])) {
+    flag(s, V3_TELL_DESCRIPTIONS['criterion-echo'])
   }
 
   // Only one sentence in the statement may start with an -ing word.
@@ -726,6 +738,7 @@ function tidyAnswers(text: string): string {
       .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
       .replace(/ — /g, ', ').replace(/—/g, ', ')
       .replace(/ – /g, ', ').replace(/–/g, ', ')
+      .replace(/\s+-\s+/g, ', ')
       .replace(/\*\*/g, '')
       .replace(/^[ \t]*[-_*=]{3,}[ \t]*$/gm, '')
       .replace(/\n{3,}/g, '\n\n')
@@ -1224,6 +1237,7 @@ async function generateParallelV3(
   // ── Name / placeholder check ───────────────────────────────────────────────
   statement = await cleanNameFromStatementV3(statement, client.full_name)
   statement = await ensurePreviousTitle(statement, client, options.previousJobTitle, options.previousSpeciality, generationModel)
+  statement = cleanPunctuation(statement)
 
   statement = fixKnownSpellings(statement)
 

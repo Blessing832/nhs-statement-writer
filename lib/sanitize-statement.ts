@@ -31,3 +31,32 @@ export function stripLeadingCommentary(text: string): { statement: string; remov
   if (!head.some(isCommentary)) return { statement: text, removed: '' }
   return { statement: paras.slice(k).join('\n\n').trim(), removed: head.join('\n\n').trim() }
 }
+
+// Dashes and spaced hyphens never belong in a statement. Run this after every step that can rewrite text,
+// because a model rewrite can bring them back ("records—both", "Assistant - in Acute").
+export function cleanPunctuation(text: string): string {
+  return text
+    .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
+    .replace(/\s*[–—]\s*/g, ', ')
+    .replace(/[ \t]+-[ \t]+/g, ', ')
+    .replace(/,\s*,/g, ',')
+    .replace(/[ \t]+,/g, ',')
+    .replace(/[ \t]{2,}/g, ' ')
+}
+
+// Sentences that repeat a long run (9+ words) of a criterion word for word. Such a sentence claims
+// the criterion instead of showing evidence for it.
+export function findCriterionEchoes(sentences: string[], criteria: string[]): string[] {
+  const words = (t: string) => t.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean)
+  const runs = new Set<string>()
+  for (const c of criteria) {
+    const w = words(c)
+    for (let i = 0; i + 9 <= w.length; i++) runs.add(w.slice(i, i + 9).join(' '))
+  }
+  if (runs.size === 0) return []
+  return sentences.filter(sentence => {
+    const w = words(sentence)
+    for (let i = 0; i + 9 <= w.length; i++) if (runs.has(w.slice(i, i + 9).join(' '))) return true
+    return false
+  })
+}

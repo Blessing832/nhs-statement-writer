@@ -7,7 +7,7 @@ import { runScotlandPipeline } from '@/lib/statement-pipeline'
 import { runNHSV2Pipeline } from '@/lib/nhs-v2-pipeline'
 import { runNHSV3Pipeline } from '@/lib/nhs-v3-pipeline'
 import { applyReplacements } from '@/lib/bannedWords'
-import { stripLeadingCommentary } from '@/lib/sanitize-statement'
+import { stripLeadingCommentary, cleanPunctuation } from '@/lib/sanitize-statement'
 import { publicAnalysis } from '@/lib/public-analysis'
 import { normaliseConfirmed } from '@/lib/extract-criteria'
 
@@ -387,6 +387,8 @@ export async function POST(req: NextRequest) {
       console.error('BANNED_WORD_REPLACER_ERR (non-fatal):', err)
     }
   }
+
+  statement = cleanPunctuation(statement)
 
   // 3. Save to DB — try with pasted_person_spec first; fall back ONLY on schema errors
   const baseRow = {

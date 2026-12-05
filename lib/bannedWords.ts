@@ -180,6 +180,12 @@ const BANNED_PATTERNS: BannedPattern[] = [
   { pattern: /(, not from [^.,;]{3,60}[,.])/i, word: 'contrast-not' },
   { pattern: /\b(ran through every part of my work|not an extra step but a natural one|is the specific reason this role stood out|shows in the small decisions|reflects exactly the approach I bring|that balance between|matches the kind of work I find most meaningful)\b/i, word: 'banned-phrase' },
   { pattern: /\b(genuine(?:ly)?)\b/i, word: 'genuine' },
+  { pattern: /\b(has been consistent across my roles|consistent across my roles|I make a point of|I pride myself|I have always)\b/i, word: 'claim-phrase' },
+  { pattern: /\b((?:this|that) (?:approach|habit|practice|way of working)\b[^.!?]*\b(?:ensures?|means|helps?|allows?))\b/i, word: 'claim-ending' },
+  { pattern: /\b(GCSE\b[^.!?\n]{0,80}\bcredit)\b/i, word: 'gcse-credit' },
+  { pattern: /\b((?:an? )?(?:internal|external) (?:candidate|applicant))\b/i, word: 'internal-external' },
+  { pattern: /\b((?:DBS|Disclosure and Barring)\b[^.!?\n]{0,80}\b(?:consent|no concerns|nothing to declare))\b/i, word: 'dbs-claim' },
+  { pattern: /\b(rather than)\b/i, word: 'contrast-not' },
   { pattern: /\b((?:is|are|was|were) (?:listed as )?(?:a )?desirable|something I regard as desirable|regard(?:s|ed)? as desirable)\b/i, word: 'spec-echo' },
   { pattern: /\b(one of the most (?:significant|important|challenging|vulnerable) (?:moments|times)|at a time when)\b/i, word: 'stock-opener' },
   { pattern: /\b((?:that|this) (?:experience|incident|situation|moment|shift) (?:reinforced|taught|showed|highlighted|reminded|strengthened)(?: my| me)?)\b/i, word: 'lesson-ending' },
@@ -262,12 +268,12 @@ export function applyReplacements(
 
 // ─── public API ───────────────────────────────────────────────────────────────
 
-export function scanBanned(statement: string): BannedWordHit[] {
+export function scanBanned(statement: string, opts: { all?: boolean } = {}): BannedWordHit[] {
   const hits: BannedWordHit[] = []
   const seen = new Set<string>()
 
   for (const sentence of splitSentences(statement)) {
-    if (seen.has(sentence)) continue
+    if (seen.has(sentence) && !opts.all) continue
     if (OPENER_EXEMPT.some(p => p.test(sentence))) continue
 
     for (const { pattern, word } of BANNED_PATTERNS) {
@@ -275,7 +281,9 @@ export function scanBanned(statement: string): BannedWordHit[] {
       if (match) {
         hits.push({ word, found: match[1] ?? match[0], sentence })
         seen.add(sentence)
-        break // one hit per sentence — patcher rewrites the whole sentence
+        // By default one hit per sentence (the patcher rewrites the whole sentence).
+        // With all: true every matching pattern is reported, so a common word cannot hide a claim phrase.
+        if (!opts.all) break
       }
     }
   }

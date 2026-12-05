@@ -546,3 +546,58 @@ describe('writer prompts know about the checklist', () => {
     expect(getEnglandWalesQuestionsPrompt()).toContain('NOT CONFIRMED')
   })
 })
+
+describe('evidence, not claims: detectors from the reviewed statement', () => {
+  const words = (s: string) => scanBanned(s, { all: true }).map(h => h.word)
+  const { cleanPunctuation, findCriterionEchoes } = require('../lib/sanitize-statement')
+
+  it('flags absolutes, habit claims and claim endings', () => {
+    expect(words('I acted within my scope and worked within Trust policies at all times.')).toContain('at all times')
+    expect(words('Maintaining accurate records has been consistent across my roles.')).toContain('claim-phrase')
+    expect(words('This approach to monitoring, recording, and timely escalation ensures observations are acted upon without delay.')).toContain('claim-ending')
+    expect(words('I make a point of asking about individual preferences.')).toContain('claim-phrase')
+  })
+
+  it('flags the wrong GCSE grade, assumed internal or external status, and DBS claims', () => {
+    expect(words('GCSE Mathematics (Equivalent): Credit.')).toContain('gcse-credit')
+    expect(words('The Trust Band 2 Competency document does not apply as I am an external candidate.')).toContain('internal-external')
+    expect(words('A Disclosure and Barring Service check: I consent to this and have no concerns.')).toContain('dbs-claim')
+  })
+
+  it('flags rather than as a contrast', () => {
+    expect(words('I compared each set of readings against previous ones rather than recording in isolation.')).toContain('contrast-not')
+  })
+
+  it('does not flag plain evidence', () => {
+    for (const s of [
+      'I repeated the observations and told the nurse in charge.',
+      'The chart was corrected and the error logged.',
+      'I hold a Level 3 Diploma in Health and Social Care.',
+    ]) expect(words(s)).toEqual([])
+  })
+
+  it('catches a criterion pasted into a sentence', () => {
+    const criteria = ['Contribute to the culture of the team and play a role in making it inclusive, kind and hard working']
+    const pasted = 'I contribute to the culture of the team and play a role in making it inclusive, kind and hard working.'
+    const own = 'When a new colleague joined the night shift I showed them where the stock was kept.'
+    expect(findCriterionEchoes([pasted, own], criteria)).toEqual([pasted])
+  })
+
+  it('removes dashes and spaced hyphens left by rewrites', () => {
+    expect(cleanPunctuation('Maintaining accurate, records—both written and electronic')).toBe('Maintaining accurate, records, both written and electronic')
+    expect(cleanPunctuation('Senior Healthcare Assistant - in Acute Specialty Medicine')).toBe('Senior Healthcare Assistant, in Acute Specialty Medicine')
+    expect(cleanPunctuation('Worked 2019–2021 on the ward')).toBe('Worked 2019 to 2021 on the ward')
+    expect(cleanPunctuation('A plain sentence stays untouched.')).toBe('A plain sentence stays untouched.')
+  })
+
+  it('puts the evidence rules in both writer prompts', () => {
+    const { getEnglandWalesV3Prompt } = require('../lib/prompts/england-wales-v3')
+    const { getEnglandWalesQuestionsPrompt } = require('../lib/prompts/england-wales-questions')
+    for (const p of [getEnglandWalesV3Prompt(), getEnglandWalesQuestionsPrompt()]) {
+      expect(p).toContain('EVIDENCE, NOT CLAIMS')
+      expect(p).toContain('evidence test')
+      expect(p).toMatch(/Never write "Credit" for a GCSE/)
+      expect(p).toMatch(/internal or an external applicant/)
+    }
+  })
+})

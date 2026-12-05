@@ -187,7 +187,8 @@ Include only:
 - Work setting described in UK terms (e.g. "a 40-bed acute medical ward in a 600-bed teaching hospital")
 - Describe the previous workplace with the PREVIOUS JOB TITLE (and SPECIALITY) from ROLE MATCH, exactly as typed
 - UK registration status in one clear line, where the role requires registration
-- One headline strength evidenced by experience
+- One headline strength shown by a fact (a setting, a number or a timeframe), not an adjective
+- No qualifications or certificates: they belong only under Qualifications and Requirements
 - Conditions and procedures only if listed in the job description, maximum 3 in total
 
 Do not include motivation here. Motivation belongs in Part 3.
@@ -263,6 +264,7 @@ Requirements:
 - Do not mention the person specification or criteria
 - Summarise suitability
 - Reinforce commitment
+- Name the advertised job title exactly as in JOB, never the candidate's previous title
 - End naturally. Do not use a fixed closing line.
 
 ==================================================
@@ -302,7 +304,7 @@ Make each scenario detailed and specific:
 - what they did, in order, and who they told
 - what happened next for the patient, resident or team
 
-Do not name real people, and keep clinical detail plausible for the candidate's role and band.
+Do not name real people. Where no real example exists, write an ordinary, role-typical scenario built only from everyday tasks of the job at that band, and never use a procedure or competency that CANDIDATE does not list.
 
 One scenario may evidence 2-3 criteria.
 
@@ -564,7 +566,7 @@ Before writing, sort the CONFIRMED criteria into 4 to 6 themes that follow the p
 
 Every CONFIRMED criterion (E1, E2... and D1, D2..., essential and desirable; all criteria when none is tagged) must be addressed in the statement, with its key terms (the nouns and verbs a recruiter would scan for) in the sentence that gives or follows the evidence. Shortlisting panels score each criterion separately, and an unaddressed criterion costs the application.
 
-Write as the candidate who meets every confirmed requirement. Experience, skill, knowledge, attitude and clinical-competency criteria (including clinical procedures) are ALWAYS affirmed plainly and evidenced with a concrete example, using the SCENARIO RULE. Even a minor or desirable criterion gets at least one concrete sentence. Never leave one for GAPS.
+Write as the candidate who meets every confirmed requirement. Experience, skill, knowledge and attitude criteria are ALWAYS affirmed plainly and evidenced with a concrete example, using the SCENARIO RULE. Clinical procedures and competencies that need training are stated only as set out under EVIDENCE, NOT CLAIMS. Even a minor or desirable criterion gets at least one concrete sentence. Never leave one for GAPS.
 
 The only thing that may be left out of the statement is a documentary credential that CANDIDATE does not show: a named qualification, professional registration, licence, certificate or named training course. Do not state one of these as held. Instead write one plain sentence about the closest relevant experience, then one sentence saying the candidate is willing to work towards the qualification (for example "I am willing to complete the Level 3 Diploma and would welcome the chance to do it through the Trust"). Do not say they have started, enrolled in, booked or partly completed it, and give no dates or providers. List the credential in GAPS so it can be added to the profile if the candidate holds it. If the criterion allows "or equivalent experience", the equivalent experience alone is enough.
 
