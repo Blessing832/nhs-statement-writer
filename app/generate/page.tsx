@@ -4,6 +4,8 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { StatementAnalysis, CoverageReport } from '@/lib/types'
 import { FileDropZone } from '@/components/FileDropZone'
 import { stripLeadingCommentary } from '@/lib/sanitize-statement'
+import { CriteriaChecklist, type ChecklistDraft } from '@/components/CriteriaChecklist'
+import type { ConfirmedCriteria, CriteriaChecklistData } from '@/lib/types'
 
 interface Result {
   statement: string
@@ -562,6 +564,11 @@ function GeneratePage() {
   const [writerNotes, setWriterNotes] = useState('')
   const [previousJobTitle, setPreviousJobTitle] = useState('')
   const [previousSpeciality, setPreviousSpeciality] = useState('')
+  const [stage, setStage] = useState<'form' | 'checklist'>('form')
+  const [criteriaData, setCriteriaData] = useState<CriteriaChecklistData | null>(null)
+  const [confirmed, setConfirmed] = useState<ConfirmedCriteria | null>(null)
+  const [checklistDraft, setChecklistDraft] = useState<ChecklistDraft | null>(null)
+  const [criteriaKey, setCriteriaKey] = useState('')
   const [sparsePs, setSparsePs] = useState(false)
   const [downloadedDocs, setDownloadedDocs] = useState<string[]>([])
   const [cachedJobData, setCachedJobData] = useState<Record<string, unknown> | null>(null)
@@ -599,9 +606,9 @@ function GeneratePage() {
   useEffect(() => {
     if (!result || !clientCode) return
     try {
-      sessionStorage.setItem(`easeme_result_${clientCode}`, JSON.stringify({ result, jobData: cachedJobData, vacancyUrl, previousJobTitle, previousSpeciality }))
+      sessionStorage.setItem(`easeme_result_${clientCode}`, JSON.stringify({ result, jobData: cachedJobData, vacancyUrl, previousJobTitle, previousSpeciality, confirmed }))
     } catch { /* storage full or unavailable */ }
-  }, [result, cachedJobData, vacancyUrl, previousJobTitle, previousSpeciality, clientCode])
+  }, [result, cachedJobData, vacancyUrl, previousJobTitle, previousSpeciality, confirmed, clientCode])
 
   useEffect(() => {
     if (!clientCode) { router.push('/'); return }
@@ -616,6 +623,7 @@ function GeneratePage() {
         setVacancyUrl(stored.vacancyUrl ?? '')
         setPreviousJobTitle(stored.previousJobTitle ?? '')
         setPreviousSpeciality(stored.previousSpeciality ?? '')
+        setConfirmed(stored.confirmed ?? null)
       }
     } catch { /* storage unavailable or corrupt: start fresh */ }
     fetch(`/api/client-info?code=${encodeURIComponent(clientCode)}`)
@@ -627,43 +635,67 @@ function GeneratePage() {
       .catch(() => {})
   }, [clientCode, router])
 
+  // Reads the job advert (scrape), or returns the pasted text as it is.
+  const fetchJob = async (
+    body: Record<string, unknown>,
+    onStep: (msg: string) => void,
+    signal?: AbortSignal
+  ): Promise<Record<string, unknown>> => {
+    onStep('Reading job advert & downloading attached documents...')
+    const scrapeRes = await fetch('/api/scrape', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_code: body.client_code, url: body.vacancy_url }),
+      signal,
+    })
+    const scraped = await scrapeRes.json().catch(() => ({ error: 'Server error on scrape.' }))
+    if (!scrapeRes.ok) {
+      // If a person spec was provided (pasted or uploaded), proceed with it rather than failing
+      if (body.pastedPersonSpec) {
+        setSparsePs(false)
+        return { rawText: '', jobTitle: '', organisation: '', jobDescription: '', personSpec: '', source: 'manual' }
+      }
+      const scrapeErr = typeof scraped.error === 'string' ? scraped.error : (scraped.error?.message || scraped.message || '')
+      throw new Error(scrapeErr || 'Could not read the job advert. Please try again.')
+    }
+    if (scraped.likelySparsePs) setSparsePs(true)
+    if (scraped.downloadedDocs?.length) {
+      setDownloadedDocs(scraped.downloadedDocs)
+      onStep(`Downloaded ${scraped.downloadedDocs.length} attached document${scraped.downloadedDocs.length > 1 ? 's' : ''}`)
+    }
+    return scraped
+  }
+
+  // Step 2: the person specification as a checklist. Returns null if it could not be read,
+  // in which case the statement is written straight away as before.
+  const fetchCriteria = async (
+    jobData: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<CriteriaChecklistData | null> => {
+    try {
+      const res = await fetch('/api/criteria', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_code: clientCode, jobData, pastedPersonSpec: pastedPersonSpec.trim() || undefined }),
+        signal,
+      })
+      if (!res.ok) return null
+      const d = await res.json()
+      return (d.essential?.length ?? 0) + (d.desirable?.length ?? 0) > 0 ? (d as CriteriaChecklistData) : null
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') throw err
+      return null
+    }
+  }
+
+  // Step 3: write the statement.
   const callGenerate = async (
     body: Record<string, unknown>,
     onStep: (msg: string) => void,
     preloadedJobData?: Record<string, unknown>,
     signal?: AbortSignal
   ): Promise<{ result: Result; jobData: Record<string, unknown> }> => {
-    let scrapeData: Record<string, unknown>
-
-    if (preloadedJobData) {
-      scrapeData = preloadedJobData
-    } else {
-      onStep('Reading job advert & downloading attached documents...')
-      const scrapeRes = await fetch('/api/scrape', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client_code: body.client_code, url: body.vacancy_url }),
-        signal,
-      })
-      const scraped = await scrapeRes.json().catch(() => ({ error: 'Server error on scrape.' }))
-      if (!scrapeRes.ok) {
-        // If a person spec was provided (pasted or uploaded), proceed with it rather than failing
-        if (body.pastedPersonSpec) {
-          scrapeData = { rawText: '', jobTitle: '', organisation: '', jobDescription: '', personSpec: '', source: 'manual' }
-          setSparsePs(false)
-        } else {
-          const scrapeErr = typeof scraped.error === 'string' ? scraped.error : (scraped.error?.message || scraped.message || '')
-          throw new Error(scrapeErr || 'Could not read the job advert. Please try again.')
-        }
-      } else {
-        scrapeData = scraped
-        if (scraped.likelySparsePs) setSparsePs(true)
-        if (scraped.downloadedDocs?.length) {
-          setDownloadedDocs(scraped.downloadedDocs)
-          onStep(`Downloaded ${scraped.downloadedDocs.length} attached document${scraped.downloadedDocs.length > 1 ? 's' : ''} — writing statement...`)
-        }
-      }
-    }
+    const scrapeData = preloadedJobData ?? await fetchJob(body, onStep, signal)
 
     onStep('Writing your supporting statement...')
     const genRes = await fetch('/api/generate', {
@@ -722,55 +754,114 @@ function GeneratePage() {
   const removeQuestion = (i: number) =>
     setSpecificQuestions(prev => prev.filter((_, idx) => idx !== i))
 
+  const hasAdvertText = () => jobDescText.trim().split(/\s+/).filter(Boolean).length >= 40
+  const currentUrl = () => (hasAdvertText() ? (vacancyUrl.trim() || 'text-paste') : vacancyUrl.trim())
+  const buildBody = (usedUrl: string, confirmedPayload?: ConfirmedCriteria) => ({
+    client_code: clientCode,
+    vacancy_url: usedUrl,
+    style,
+    applicationMode,
+    specificQuestions: questionsText() || undefined,
+    bodyPattern: bodyPattern || undefined,
+    openingTemplate: openingTemplate || undefined,
+    pastedPersonSpec: pastedPersonSpec.trim() || undefined,
+    instructions: writerNotes.trim() || undefined,
+    regionOverride: regionOverride || undefined,
+    previousJobTitle: previousJobTitle.trim(),
+    previousSpeciality: previousSpeciality.trim(),
+    confirmedCriteria: confirmedPayload,
+  })
+
+  const writeStatement = async (confirmedPayload: ConfirmedCriteria | undefined, job: Record<string, unknown>, signal: AbortSignal) => {
+    const { result: data, jobData } = await callGenerate(buildBody(currentUrl(), confirmedPayload), setLoadingStep, job, signal)
+    stopProgress(true)
+    setResult(cleanResult(data))
+    window.scrollTo({ top: 0 })
+    setCachedJobData(jobData)
+    setShowRewrite(false)
+    setRewriteInstruction('')
+  }
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!previousJobTitle.trim()) {
       setError('Please enter your previous job title before generating.')
       return
     }
-    const hasText = jobDescText.trim().split(/\s+/).filter(Boolean).length >= 40
+    const hasText = hasAdvertText()
     const hasUrl = !!vacancyUrl.trim()
     if (!hasText && !hasUrl) {
       setError('Paste the job advert text, or provide a link to the job advert.')
       return
     }
-    if (!hasText && hasUrl) {
-      // URL-only mode — valid, will scrape
-    }
-    if (hasText && jobDescText.trim().split(/\s+/).filter(Boolean).length < 40 && !hasUrl) {
-      setError('Please paste more of the job advert text. Copy everything on the page: the job title, duties, and person specification.')
+
+    // Coming back from the checklist with the advert unchanged: keep the ticks and examples.
+    const key = `${jobDescText}|${vacancyUrl}|${pastedPersonSpec}`
+    if (criteriaData && cachedJobData && criteriaKey === key) {
+      setError('')
+      setStage('checklist')
+      window.scrollTo({ top: 0 })
       return
     }
 
+    setChecklistDraft(null)
     setLoading(true)
     setError('')
     setResult(null)
     try { sessionStorage.removeItem(`easeme_result_${clientCode}`) } catch { /* ignore */ }
     setCachedJobData(null)
     setDownloadedDocs([])
+    setCriteriaData(null)
+    setConfirmed(null)
     startProgress()
 
     const controller = new AbortController()
     abortControllerRef.current = controller
 
-    const usedUrl = hasText ? (vacancyUrl.trim() || 'text-paste') : vacancyUrl.trim()
     const preloaded = hasText
       ? { jobTitle: '', organisation: '', jobDescription: jobDescText.trim(), personSpec: '', rawText: jobDescText.trim(), source: 'manual' }
       : undefined
 
     try {
-      const { result: data, jobData } = await callGenerate(
-        { client_code: clientCode, vacancy_url: usedUrl, style, applicationMode, specificQuestions: questionsText() || undefined, bodyPattern: bodyPattern || undefined, openingTemplate: openingTemplate || undefined, pastedPersonSpec: pastedPersonSpec.trim() || undefined, instructions: writerNotes.trim() || undefined, regionOverride: regionOverride || undefined, previousJobTitle: previousJobTitle.trim(), previousSpeciality: previousSpeciality.trim() },
-        setLoadingStep,
-        preloaded,
-        controller.signal
-      )
-      stopProgress(true)
-      setResult(cleanResult(data))
-      window.scrollTo({ top: 0 })
-      setCachedJobData(jobData)
-      setShowRewrite(false)
-      setRewriteInstruction('')
+      // Step 1 done (the form). Step 2: read the advert and list the person specification.
+      const job = preloaded ?? await fetchJob(buildBody(currentUrl()), setLoadingStep, controller.signal)
+      setCachedJobData(job)
+      setLoadingStep('Reading the person specification...')
+      const checklist = await fetchCriteria(job, controller.signal)
+      if (checklist) {
+        stopProgress(false)
+        setCriteriaData(checklist)
+        setCriteriaKey(`${jobDescText}|${vacancyUrl}|${pastedPersonSpec}`)
+        setStage('checklist')
+        window.scrollTo({ top: 0 })
+        return
+      }
+      // The specification could not be listed: write the statement straight away as before.
+      await writeStatement(undefined, job, controller.signal)
+    } catch (err) {
+      stopProgress(false)
+      if (err instanceof Error && err.name === 'AbortError') return
+      const raw = err instanceof Error ? err.message : ''
+      setError(raw || 'Network error. Please check your connection and try again.')
+    } finally {
+      abortControllerRef.current = null
+      setLoading(false)
+      setLoadingStep('')
+    }
+  }
+
+  // Step 3: the candidate has ticked what applies; write the statement from that.
+  const handleChecklistSubmit = async (payload: ConfirmedCriteria) => {
+    if (!cachedJobData) { setStage('form'); return }
+    setConfirmed(payload)
+    setStage('form')
+    setLoading(true)
+    setError('')
+    startProgress()
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+    try {
+      await writeStatement(payload, cachedJobData, controller.signal)
     } catch (err) {
       stopProgress(false)
       if (err instanceof Error && err.name === 'AbortError') return
@@ -801,6 +892,7 @@ function GeneratePage() {
           bodyPattern: bodyPattern || undefined,
           previousJobTitle: previousJobTitle.trim(),
           previousSpeciality: previousSpeciality.trim(),
+          confirmedCriteria: confirmed ?? undefined,
         },
         () => {},
         cachedJobData ?? undefined
@@ -907,7 +999,13 @@ function GeneratePage() {
       {view === 'vacancies' && <ClientVacanciesView clientCode={clientCode} />}
 
       {/* Single-page form */}
-      {view === 'generator' && !result && (
+      {view === 'generator' && !result && stage === 'checklist' && criteriaData && (
+        <div className="flex-1 overflow-y-auto">
+          <CriteriaChecklist data={criteriaData} draft={checklistDraft} disabled={loading} onBack={(d) => { setChecklistDraft(d); setStage('form') }} onSubmit={handleChecklistSubmit} />
+        </div>
+      )}
+
+      {view === 'generator' && !result && stage === 'form' && (
         <div className="flex-1 overflow-y-auto">
           <div className="max-w-2xl mx-auto w-full px-6 py-8">
             <div className="bg-white rounded-xl border border-gray-200 p-6">
@@ -1223,7 +1321,7 @@ function GeneratePage() {
                   {downloaded ? 'Downloaded!' : 'Download .doc'}
                 </button>
                 <button
-                  onClick={() => { try { sessionStorage.removeItem(`easeme_result_${clientCode}`) } catch { /* ignore */ } setResult(null); setShowRewrite(false); setRewriteInstruction(''); setVacancyUrl(''); setJobDescText(''); setPastedPersonSpec(''); setSparsePs(false); setDownloadedDocs([]); setSpecificQuestions(['']); setPreviousJobTitle(''); setPreviousSpeciality('') }}
+                  onClick={() => { try { sessionStorage.removeItem(`easeme_result_${clientCode}`) } catch { /* ignore */ } setResult(null); setShowRewrite(false); setRewriteInstruction(''); setVacancyUrl(''); setJobDescText(''); setPastedPersonSpec(''); setSparsePs(false); setDownloadedDocs([]); setSpecificQuestions(['']); setPreviousJobTitle(''); setPreviousSpeciality(''); setStage('form'); setCriteriaData(null); setConfirmed(null); setChecklistDraft(null); setCriteriaKey('') }}
                   className="text-sm px-3 py-1.5 rounded font-medium cursor-pointer" style={{ border: '1px solid rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.8)' }}
                 >
                   New Statement

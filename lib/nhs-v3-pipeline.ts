@@ -15,7 +15,7 @@ const BANNED_PHRASES_V3 = [
   'The post holder',
 ]
 
-const WORD_COUNT_MIN = 1150
+const WORD_COUNT_MIN = 600
 const WORD_COUNT_MAX = 1400
 const MAX_PATCHED_PARAGRAPHS = 6
 

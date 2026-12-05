@@ -466,3 +466,84 @@ describe('publicAnalysis', () => {
     expect(publicAnalysis(null, false)).toBeNull()
   })
 })
+
+describe('criteria checklist: request validation', () => {
+  const { normaliseConfirmed } = require('../lib/extract-criteria')
+
+  it('keeps ticks and examples, drops examples on unticked criteria, and caps lengths', () => {
+    const out = normaliseConfirmed({
+      essential: [
+        { text: 'Basic IT skills', method: 'A', ticked: true, example: '  I use EMIS  daily. ' },
+        { text: 'Venepuncture', ticked: false, example: 'should be ignored' },
+        { text: 'x'.repeat(900), ticked: true },
+      ],
+      desirable: [{ text: 'Welsh language', ticked: 'yes' }],
+      trustValues: ['Kind', '', 'Respectful'],
+    })
+    expect(out.essential[0]).toMatchObject({ text: 'Basic IT skills', ticked: true, example: 'I use EMIS daily.' })
+    expect(out.essential[1]).toMatchObject({ ticked: false, example: undefined })
+    expect(out.essential[2].text.length).toBe(500)
+    expect(out.desirable[0].ticked).toBe(false)
+    expect(out.trustValues).toEqual(['Kind', 'Respectful'])
+  })
+
+  it('rejects empty or malformed input', () => {
+    expect(normaliseConfirmed(null)).toBeNull()
+    expect(normaliseConfirmed({ essential: [], desirable: [] })).toBeNull()
+    expect(normaliseConfirmed('nope')).toBeNull()
+  })
+})
+
+describe('criteria checklist: what the writer is told', () => {
+  const { buildV3UserPrompt } = require('../lib/claude')
+  const client = { work_history: 'Current: A\nPrevious: B', qualifications: '', skills: '', background: '' }
+  const job = { jobTitle: 'HCA', organisation: 'Trust', rawText: 'Band 3 role', jobDescription: '', personSpec: '', source: 'manual' }
+  const essential = ['Basic IT skills', 'Level 3 Diploma in Health and Social Care', 'Honest and trustworthy']
+
+  it('tags ticked and unticked criteria and passes the own example through', () => {
+    const text = buildV3UserPrompt(client, job, essential, [], { style: '1' }, undefined, {
+      methods: { 'Level 3 Diploma in Health and Social Care': 'C' },
+      trustValues: [],
+      confirmation: {
+        'Basic IT skills': { ticked: true, example: 'I update EMIS notes on every shift' },
+        'Level 3 Diploma in Health and Social Care': { ticked: false },
+        'Honest and trustworthy': { ticked: true },
+      },
+    })
+    expect(text).toContain('E1. Basic IT skills [METHOD: A] [CONFIRMED]')
+    expect(text).toContain('Candidate\'s own example: "I update EMIS notes on every shift"')
+    expect(text).toContain('E2. Level 3 Diploma in Health and Social Care [METHOD: C] [NOT CONFIRMED]')
+    expect(text).toContain('E3. Honest and trustworthy [METHOD: A] [CONFIRMED]')
+  })
+
+  it('does not list an unticked qualification as a line to state, and shortens the target', () => {
+    const text = buildV3UserPrompt(client, job, essential, [], { style: '1' }, undefined, {
+      methods: { 'Level 3 Diploma in Health and Social Care': 'C' },
+      confirmation: {
+        'Basic IT skills': { ticked: true },
+        'Level 3 Diploma in Health and Social Care': { ticked: false },
+        'Honest and trustworthy': { ticked: true },
+      },
+    })
+    const factual = text.split('=== SHORT FACTUAL CRITERIA ===')[1]?.split('===')[0] ?? ''
+    expect(factual).not.toContain('Level 3 Diploma')
+    expect(text).toMatch(/TOTAL TARGET: 8\d\d words/)
+    expect(text).toContain('Do not pad')
+  })
+
+  it('writes as before when nothing has been ticked or untagged', () => {
+    const text = buildV3UserPrompt(client, job, essential, [], { style: '1' }, undefined, { methods: {} })
+    expect(text).not.toContain('[CONFIRMED]')
+    expect(text).toContain('TOTAL TARGET: 1,300 words')
+  })
+})
+
+describe('writer prompts know about the checklist', () => {
+  const { getEnglandWalesV3Prompt } = require('../lib/prompts/england-wales-v3')
+  const { getEnglandWalesQuestionsPrompt } = require('../lib/prompts/england-wales-questions')
+  it('has a confirmed criteria rule in both', () => {
+    expect(getEnglandWalesV3Prompt()).toContain('CONFIRMED CRITERIA RULE')
+    expect(getEnglandWalesV3Prompt()).toContain('[NOT CONFIRMED]')
+    expect(getEnglandWalesQuestionsPrompt()).toContain('NOT CONFIRMED')
+  })
+})

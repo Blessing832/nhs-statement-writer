@@ -136,3 +136,36 @@ export interface ScrapeResult {
   source?: string
   error?: string
 }
+
+// ── Criteria checklist (step 2 of writing a statement) ────────────────────────
+export interface ChecklistCriterion {
+  text: string
+  method: string
+  // true when the candidate's profile already mentions the criterion's key terms
+  suggested: boolean
+}
+
+export interface CriteriaChecklistData {
+  essential: ChecklistCriterion[]
+  desirable: ChecklistCriterion[]
+  trustValues: string[]
+  jobSummary: string
+  jobTitle: string
+  organisation: string
+}
+
+export interface ConfirmedCriterion {
+  text: string
+  method?: string
+  ticked: boolean
+  example?: string
+}
+
+export interface ConfirmedCriteria {
+  essential: ConfirmedCriterion[]
+  desirable: ConfirmedCriterion[]
+  trustValues?: string[]
+  jobSummary?: string
+  jobTitle?: string
+  organisation?: string
+}

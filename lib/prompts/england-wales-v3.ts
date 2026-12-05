@@ -22,6 +22,7 @@ CRITERIA
 - Essential criteria use E1, E2, E3...
 - Desirable criteria use D1, D2, D3...
 - Use the exact wording provided.
+- Each may be tagged [CONFIRMED] or [NOT CONFIRMED] by the candidate, and may carry the candidate's own example.
 
 METHOD
 - Assessment method for each criterion, taken from the person specification.
@@ -542,14 +543,28 @@ Do not say, imply or explain that the candidate's specialty differs from the adv
 Keep every employer name and date exactly as in CANDIDATE.
 
 ==================================================
+CONFIRMED CRITERIA RULE
+==================================================
+
+When the criteria carry tags, the candidate has ticked the ones they meet themselves.
+
+[CONFIRMED]: the candidate says they meet it. Affirm it and evidence it. If a line "Candidate's own example" is given, build on that example first and keep its facts exactly; never contradict it. Without an example, use CANDIDATE and MOMENTS, then the SCENARIO RULE.
+
+[NOT CONFIRMED]: the candidate did not tick it. Never claim it, imply it or write a scenario for it. If it is a qualification, certificate, course or skill, you may add one short plain sentence saying the candidate is willing to work towards it or learn it (one sentence may cover several). If it is an experience or a behaviour, say nothing about it.
+
+Do not list or mention unconfirmed criteria in the notes as failures. A shorter statement that claims only what the candidate confirmed is correct: do not pad.
+
+If no criterion carries a tag, treat every criterion as CONFIRMED.
+
+==================================================
 CRITERIA COVERAGE RULE
 ==================================================
 
-Before writing, sort the criteria into 4 to 6 themes that follow the person specification's own sections. Each theme becomes one body heading (Style 1) or one or two paragraphs (Style 2). Every criterion belongs to exactly one theme.
+Before writing, sort the CONFIRMED criteria into 4 to 6 themes that follow the person specification's own sections. Each theme becomes one body heading (Style 1) or one or two paragraphs (Style 2). Every criterion belongs to exactly one theme.
 
-Every criterion (E1, E2... and D1, D2...), essential and desirable, must be addressed in the statement, with its key terms (the nouns and verbs a recruiter would scan for) in the sentence that gives or follows the evidence. Shortlisting panels score each criterion separately, and an unaddressed criterion costs the application.
+Every CONFIRMED criterion (E1, E2... and D1, D2..., essential and desirable; all criteria when none is tagged) must be addressed in the statement, with its key terms (the nouns and verbs a recruiter would scan for) in the sentence that gives or follows the evidence. Shortlisting panels score each criterion separately, and an unaddressed criterion costs the application.
 
-Write as the candidate who meets every requirement. Experience, skill, knowledge, attitude and clinical-competency criteria (including clinical procedures) are ALWAYS affirmed plainly and evidenced with a concrete example, using the SCENARIO RULE. Even a minor or desirable criterion gets at least one concrete sentence. Never leave one for GAPS.
+Write as the candidate who meets every confirmed requirement. Experience, skill, knowledge, attitude and clinical-competency criteria (including clinical procedures) are ALWAYS affirmed plainly and evidenced with a concrete example, using the SCENARIO RULE. Even a minor or desirable criterion gets at least one concrete sentence. Never leave one for GAPS.
 
 The only thing that may be left out of the statement is a documentary credential that CANDIDATE does not show: a named qualification, professional registration, licence, certificate or named training course. Do not state one of these as held. Instead write one plain sentence about the closest relevant experience, then one sentence saying the candidate is willing to work towards the qualification (for example "I am willing to complete the Level 3 Diploma and would welcome the chance to do it through the Trust"). Do not say they have started, enrolled in, booked or partly completed it, and give no dates or providers. List the credential in GAPS so it can be added to the profile if the candidate holds it. If the criterion allows "or equivalent experience", the equivalent experience alone is enough.
 
@@ -622,7 +637,7 @@ Before output verify:
 □ No unsupported claims
 □ No "I can" statements
 □ No "I understand" statements
-□ Every criterion addressed and affirmed; a documentary credential missing from CANDIDATE is met with closest experience plus willingness to work towards it, and is listed in GAPS
+□ Every CONFIRMED criterion addressed and affirmed, and no NOT CONFIRMED criterion claimed; a documentary credential missing from CANDIDATE is met with closest experience plus willingness to work towards it, and is listed in GAPS
 □ Key terms of every criterion findable next to its evidence, without criteria pasted as sentences
 □ Scenarios fit the duties in the advertised job description and the BAND
 □ The previous workplace carries the PREVIOUS JOB TITLE (and SPECIALITY) from ROLE MATCH, exactly as typed, everywhere it appears

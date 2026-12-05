@@ -4,7 +4,8 @@ import { MissingDetails } from '@/components/MissingDetails'
 import { useSearchParams } from 'next/navigation'
 import { useAdminToken } from '@/lib/admin-context'
 import { FileDropZone } from '@/components/FileDropZone'
-import { StatementAnalysis, CoverageReport } from '@/lib/types'
+import { StatementAnalysis, CoverageReport, ConfirmedCriteria, CriteriaChecklistData } from '@/lib/types'
+import { CriteriaChecklist, type ChecklistDraft } from '@/components/CriteriaChecklist'
 
 interface ClientMatch {
   id: string
@@ -212,6 +213,11 @@ function AdminGenerateInner() {
   const [writerNotes, setWriterNotes] = useState('')
   const [previousJobTitle, setPreviousJobTitle] = useState('')
   const [previousSpeciality, setPreviousSpeciality] = useState('')
+  const [stage, setStage] = useState<'form' | 'checklist'>('form')
+  const [criteriaData, setCriteriaData] = useState<CriteriaChecklistData | null>(null)
+  const [confirmed, setConfirmed] = useState<ConfirmedCriteria | null>(null)
+  const [checklistDraft, setChecklistDraft] = useState<ChecklistDraft | null>(null)
+  const [criteriaKey, setCriteriaKey] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingStep, setLoadingStep] = useState('')
   const [error, setError] = useState('')
@@ -283,33 +289,49 @@ function AdminGenerateInner() {
     setLoadingStep('')
   }
 
+  // Reads the job advert (scrape).
+  const fetchJob = async (body: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>> => {
+    setLoadingStep('Reading the job advert...')
+    const scrapeRes = await fetch('/api/scrape', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_code: body.client_code, url: body.vacancy_url }),
+      signal,
+    })
+    const scraped = await scrapeRes.json().catch(() => ({ error: 'Server error on scrape.' }))
+    if (!scrapeRes.ok) {
+      if (body.pastedPersonSpec) {
+        return { rawText: '', jobTitle: '', organisation: '', jobDescription: '', personSpec: '', source: 'manual' }
+      }
+      throw new Error(scraped.error || 'Could not read the job advert.')
+    }
+    return scraped
+  }
+
+  // The person specification as a checklist; null if it could not be read.
+  const fetchCriteria = async (clientCode: string, jobData: Record<string, unknown>, signal?: AbortSignal): Promise<CriteriaChecklistData | null> => {
+    try {
+      const res = await fetch('/api/criteria', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
+        body: JSON.stringify({ client_code: clientCode, jobData, pastedPersonSpec: pastedPersonSpec.trim() || undefined }),
+        signal,
+      })
+      if (!res.ok) return null
+      const d = await res.json()
+      return (d.essential?.length ?? 0) + (d.desirable?.length ?? 0) > 0 ? (d as CriteriaChecklistData) : null
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') throw err
+      return null
+    }
+  }
+
   const runGenerate = async (
     body: Record<string, unknown>,
     preloadedJobData?: Record<string, unknown>,
     signal?: AbortSignal
   ): Promise<{ result: Result; jobData: Record<string, unknown> } | null> => {
-    let scrapeData: Record<string, unknown>
-    if (preloadedJobData) {
-      scrapeData = preloadedJobData
-    } else {
-      setLoadingStep('Reading the job advert...')
-      const scrapeRes = await fetch('/api/scrape', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client_code: body.client_code, url: body.vacancy_url }),
-        signal,
-      })
-      const scraped = await scrapeRes.json().catch(() => ({ error: 'Server error on scrape.' }))
-      if (!scrapeRes.ok) {
-        if (body.pastedPersonSpec) {
-          scrapeData = { rawText: '', jobTitle: '', organisation: '', jobDescription: '', personSpec: '', source: 'manual' }
-        } else {
-          throw new Error(scraped.error || 'Could not read the job advert.')
-        }
-      } else {
-        scrapeData = scraped
-      }
-    }
+    const scrapeData = preloadedJobData ?? await fetchJob(body, signal)
     setLoadingStep('Writing supporting statement...')
     const genRes = await fetch('/api/generate', {
       method: 'POST',
@@ -330,39 +352,101 @@ function AdminGenerateInner() {
     return { result: genData as Result, jobData: scrapeData }
   }
 
+  const hasAdvertText = () => jobDescText.trim().split(/\s+/).filter(Boolean).length >= 40
+  const currentUrl = () => (hasAdvertText() ? (vacancyUrl.trim() || 'text-paste') : vacancyUrl.trim())
+  const buildBody = (confirmedPayload?: ConfirmedCriteria) => ({
+    client_code: selectedClient?.client_code ?? '',
+    vacancy_url: currentUrl(),
+    style,
+    applicationMode,
+    specificQuestions: questionsText() || undefined,
+    bodyPattern: bodyPattern || undefined,
+    openingTemplate: openingTemplate || undefined,
+    pastedPersonSpec: pastedPersonSpec.trim() || undefined,
+    instructions: writerNotes.trim() || undefined,
+    regionOverride: regionOverride || undefined,
+    previousJobTitle: previousJobTitle.trim(),
+    previousSpeciality: previousSpeciality.trim(),
+    confirmedCriteria: confirmedPayload,
+  })
+
+  const writeStatement = async (confirmedPayload: ConfirmedCriteria | undefined, job: Record<string, unknown>, signal: AbortSignal) => {
+    const generated = await runGenerate(buildBody(confirmedPayload), job, signal)
+    if (generated) {
+      setResult(generated.result)
+      setCachedJobData(generated.jobData)
+      setShowRewrite(false)
+      setRewriteInstruction('')
+    }
+  }
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedClient) return
     if (!previousJobTitle.trim()) { setError('Please enter the previous job title before generating.'); return }
-    const hasText = jobDescText.trim().split(/\s+/).filter(Boolean).length >= 40
+    const hasText = hasAdvertText()
     const hasUrl = !!vacancyUrl.trim()
     if (!hasText && !hasUrl) { setError('Paste the job advert text, or provide a link to the job advert.'); return }
 
+    // Coming back from the checklist with the advert unchanged: keep the ticks and examples.
+    const key = `${selectedClient.client_code}|${jobDescText}|${vacancyUrl}|${pastedPersonSpec}`
+    if (criteriaData && cachedJobData && criteriaKey === key) {
+      setError('')
+      setStage('checklist')
+      window.scrollTo({ top: 0 })
+      return
+    }
+
+    setChecklistDraft(null)
     setLoading(true)
     setError('')
     setResult(null)
     setCachedJobData(null)
+    setCriteriaData(null)
+    setConfirmed(null)
 
     const controller = new AbortController()
     abortControllerRef.current = controller
 
-    const usedUrl = hasText ? (vacancyUrl.trim() || 'text-paste') : vacancyUrl.trim()
     const preloaded = hasText
       ? { jobTitle: '', organisation: '', jobDescription: jobDescText.trim(), personSpec: '', rawText: jobDescText.trim(), source: 'manual' }
       : undefined
 
     try {
-      const generated = await runGenerate(
-        { client_code: selectedClient.client_code, vacancy_url: usedUrl, style, applicationMode, specificQuestions: questionsText() || undefined, bodyPattern: bodyPattern || undefined, openingTemplate: openingTemplate || undefined, pastedPersonSpec: pastedPersonSpec.trim() || undefined, instructions: writerNotes.trim() || undefined, regionOverride: regionOverride || undefined, previousJobTitle: previousJobTitle.trim(), previousSpeciality: previousSpeciality.trim() },
-        preloaded,
-        controller.signal
-      )
-      if (generated) {
-        setResult(generated.result)
-        setCachedJobData(generated.jobData)
-        setShowRewrite(false)
-        setRewriteInstruction('')
+      // Step 2: read the advert and list the person specification.
+      const job = preloaded ?? await fetchJob(buildBody(), controller.signal)
+      setCachedJobData(job)
+      setLoadingStep('Reading the person specification...')
+      const checklist = await fetchCriteria(selectedClient.client_code, job, controller.signal)
+      if (checklist) {
+        setCriteriaData(checklist)
+        setCriteriaKey(`${selectedClient.client_code}|${jobDescText}|${vacancyUrl}|${pastedPersonSpec}`)
+        setStage('checklist')
+        window.scrollTo({ top: 0 })
+        return
       }
+      await writeStatement(undefined, job, controller.signal)
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return
+      setError(err instanceof Error ? err.message : 'Network error. Please try again.')
+    } finally {
+      abortControllerRef.current = null
+      setLoading(false)
+      setLoadingStep('')
+    }
+  }
+
+  // Step 3: write the statement from what has been ticked.
+  const handleChecklistSubmit = async (payload: ConfirmedCriteria) => {
+    if (!cachedJobData) { setStage('form'); return }
+    setConfirmed(payload)
+    setStage('form')
+    setLoading(true)
+    setError('')
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+    try {
+      await writeStatement(payload, cachedJobData, controller.signal)
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Network error. Please try again.')
@@ -392,6 +476,7 @@ function AdminGenerateInner() {
           openingTemplate: openingTemplate || undefined,
           previousJobTitle: previousJobTitle.trim(),
           previousSpeciality: previousSpeciality.trim(),
+          confirmedCriteria: confirmed ?? undefined,
         },
         cachedJobData ?? undefined
       )
@@ -456,8 +541,13 @@ function AdminGenerateInner() {
         </div>
       )}
 
+      {/* ─── TICK WHAT APPLIES ─── */}
+      {selectedClient && !result && stage === 'checklist' && criteriaData && (
+        <CriteriaChecklist admin data={criteriaData} draft={checklistDraft} disabled={loading} onBack={(d) => { setChecklistDraft(d); setStage('form') }} onSubmit={handleChecklistSubmit} />
+      )}
+
       {/* ─── GENERATE FORM ─── */}
-      {selectedClient && !result && (
+      {selectedClient && !result && stage === 'form' && (
         <div className="max-w-3xl mx-auto w-full px-6 py-8">
           {/* Client badge */}
           <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 mb-5 flex items-center justify-between">
@@ -466,7 +556,7 @@ function AdminGenerateInner() {
               <p className="text-xs font-mono text-blue-600">{selectedClient.client_code}</p>
             </div>
             <button
-              onClick={() => { setSelectedClient(null); setResult(null); setError('') }}
+              onClick={() => { setSelectedClient(null); setResult(null); setError(''); setStage('form'); setCriteriaData(null); setConfirmed(null); setChecklistDraft(null); setCriteriaKey('') }}
               className="text-xs text-blue-500 hover:text-blue-700 cursor-pointer"
             >
               Change
@@ -746,7 +836,7 @@ function AdminGenerateInner() {
                   {downloaded ? 'Downloaded!' : 'Download .doc'}
                 </button>
                 <button
-                  onClick={() => { setResult(null); setShowRewrite(false); setRewriteInstruction(''); setVacancyUrl(''); setJobDescText(''); setPastedPersonSpec(''); setPreviousJobTitle(''); setPreviousSpeciality('') }}
+                  onClick={() => { setResult(null); setShowRewrite(false); setRewriteInstruction(''); setVacancyUrl(''); setJobDescText(''); setPastedPersonSpec(''); setPreviousJobTitle(''); setPreviousSpeciality(''); setStage('form'); setCriteriaData(null); setConfirmed(null) }}
                   className="text-sm px-3 py-1.5 border border-blue-400 text-blue-100 rounded font-medium hover:bg-blue-800 cursor-pointer">
                   New Statement
                 </button>

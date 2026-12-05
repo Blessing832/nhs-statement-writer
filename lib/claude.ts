@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/messages'
 import fs from 'fs'
 import path from 'path'
-import { Client, ScrapeResult, StatementAnalysis } from './types'
+import { Client, ScrapeResult, StatementAnalysis, ConfirmedCriteria } from './types'
 import { getEnglandWalesPrompt } from './prompts/england-wales'
 import { getEnglandWalesV3Prompt } from './prompts/england-wales-v3'
 import { getScotlandPrompt } from './prompts/scotland'
@@ -11,6 +11,7 @@ import { fetchTrustIntel, formatTrustIntel } from './trust-intel'
 import { getEnglandWalesQuestionsPrompt } from './prompts/england-wales-questions'
 import { parseApplicationQuestions, splitAnswers, ParsedQuestion } from './application-questions'
 import { verifyCriteriaV3 } from './verify-criteria'
+import { extractCriteria } from './extract-criteria'
 import { supabaseAdmin } from './supabase'
 
 const anthropic = new Anthropic({
@@ -197,7 +198,7 @@ export function detectJobContext(job: { jobTitle?: string; organisation?: string
   }
 }
 
-function buildV3UserPrompt(
+export function buildV3UserPrompt(
   client: Client,
   jobData: ScrapeResult,
   essentialCriteria: string[],
@@ -213,9 +214,10 @@ function buildV3UserPrompt(
     previousStatement?: string
     previousJobTitle?: string
     previousSpeciality?: string
+    confirmedCriteria?: ConfirmedCriteria
   },
   trustIntelText: string | undefined,
-  extract: { methods?: Record<string, string>; trustValues?: string[] } = {}
+  extract: { methods?: Record<string, string>; trustValues?: string[]; confirmation?: Record<string, { ticked: boolean; example?: string }> } = {}
 ): string {
   const rawText = buildRawText(jobData.rawText)
 
@@ -224,18 +226,22 @@ function buildV3UserPrompt(
   const afcBand = bandMatch ? `Band ${bandMatch[1]}` : '(not specified — assume Band 5)'
 
   const methodOf = (c: string) => extract.methods?.[c] || 'A'
+  const confirmation = extract.confirmation
+  const tagOf = (c: string) => (!confirmation ? '' : confirmation[c]?.ticked ? ' [CONFIRMED]' : ' [NOT CONFIRMED]')
+  const exampleOf = (c: string) => (confirmation?.[c]?.example ? `\n    Candidate's own example: "${confirmation[c].example}"` : '')
   const criteriaBlock = [
     '=== CRITERIA ===',
+    ...(confirmation ? ['The candidate ticked the CONFIRMED criteria themselves. Follow the CONFIRMED CRITERIA RULE.'] : []),
     'Essential:',
-    ...essentialCriteria.map((c, i) => `E${i + 1}. ${c} [METHOD: ${methodOf(c)}]`),
+    ...essentialCriteria.map((c, i) => `E${i + 1}. ${c} [METHOD: ${methodOf(c)}]${tagOf(c)}${exampleOf(c)}`),
     'Desirable:',
-    ...desirableCriteria.map((c, i) => `D${i + 1}. ${c} [METHOD: ${methodOf(c)}]`),
+    ...desirableCriteria.map((c, i) => `D${i + 1}. ${c} [METHOD: ${methodOf(c)}]${tagOf(c)}${exampleOf(c)}`),
   ].join('\n')
 
   const FACTUAL_RE = /\b(GCSE|NVQ|diploma|degree|certificate|registered|registration|NMC|HCPC|DBS|driving licen[cs]e|right to work|shift pattern|weekends?|bank holidays?)\b/i
-  const factualCriteria = [...essentialCriteria, ...desirableCriteria].filter(c =>
-    methodOf(c) === 'C' || (FACTUAL_RE.test(c) && c.split(/\s+/).length <= 18)
-  )
+  const factualCriteria = [...essentialCriteria, ...desirableCriteria]
+    .filter(c => methodOf(c) === 'C' || (FACTUAL_RE.test(c) && c.split(/\s+/).length <= 18))
+    .filter(c => !confirmation || confirmation[c]?.ticked)
   const factualBlock = factualCriteria.length > 0
     ? [
         '=== SHORT FACTUAL CRITERIA ===',
@@ -323,16 +329,21 @@ function buildV3UserPrompt(
 
   // ── BUDGET block (5-part structure: Opening + Body + Motivation + Values Reflection + Closing) ──
   const useStyle = options.style || '1'
+  const confirmedCount = confirmation ? Object.values(confirmation).filter(v => v.ticked).length : null
+  // Fewer confirmed criteria means a shorter statement: never pad to reach a length.
+  const targetWords = confirmedCount === null ? 1300 : Math.min(1300, Math.max(800, 450 + confirmedCount * 45))
+  const bodyWords = targetWords - 280
   const budgetLines: string[] = ['=== BUDGET ===']
   budgetLines.push('Opening: 115 words (max 130)')
   budgetLines.push(useStyle === '1'
-    ? 'Body: about 1,000 words. First a short "Qualifications and Requirements" section (one line per factual criterion), then 4 to 6 headings built from the person specification\'s own wording for the criteria beneath them. Give more words to headings holding the most METHOD A criteria.'
-    : 'Body (continuous prose): about 1,000 words')
+    ? `Body: about ${bodyWords.toLocaleString('en-GB')} words. First a short "Qualifications and Requirements" section (one line per factual criterion), then 4 to 6 headings built from the person specification\'s own wording for the criteria beneath them. Give more words to headings holding the most METHOD A criteria.`
+    : `Body (continuous prose): about ${bodyWords.toLocaleString('en-GB')} words`)
   budgetLines.push('Body paragraphs: 60 to 130 words each, with lengths that vary')
   budgetLines.push('Motivation: 50 words')
   budgetLines.push('Values Reflection: 55 words')
   budgetLines.push('Closing: 60 words')
-  budgetLines.push('TOTAL TARGET: 1,300 words (hard limit 1,400)')
+  budgetLines.push(`TOTAL TARGET: ${targetWords.toLocaleString('en-GB')} words (hard limit 1,400)`)
+  if (confirmation) budgetLines.push('Do not pad. Write only what the confirmed criteria and the candidate\'s details support.')
 
   return [
     criteriaBlock,
@@ -689,6 +700,21 @@ function candidateBlockForQuestions(client: Client): string {
   ].filter(Boolean).join('\n')
 }
 
+function confirmationBlock(c?: ConfirmedCriteria | null): string[] {
+  if (!c) return []
+  const all = [...c.essential, ...c.desirable]
+  const yes = all.filter(x => x.ticked)
+  const no = all.filter(x => !x.ticked)
+  return [
+    '=== CANDIDATE CONFIRMED THEY MEET ===',
+    ...(yes.length ? yes.map(x => `- ${x.text}${x.example ? ` (own example: "${x.example}")` : ''}`) : ['(none)']),
+    '',
+    '=== NOT CONFIRMED (do not claim these) ===',
+    ...(no.length ? no.map(x => `- ${x.text}`) : ['(none)']),
+    '',
+  ]
+}
+
 function questionHeading(q: ParsedQuestion): string {
   const base = q.title || q.requirements[0].split(/\s+/).slice(0, 8).join(' ')
   return `Question ${q.number}: ${base}`
@@ -716,7 +742,8 @@ async function answerQuestionsV3(
   model: string,
   instructions?: string,
   statementText?: string,
-  previousRole?: { title?: string; speciality?: string }
+  previousRole?: { title?: string; speciality?: string },
+  confirmedCriteria?: ConfirmedCriteria | null
 ): Promise<string> {
   const questionBlock = questions.map(q => [
     `QUESTION ${q.number}${q.title ? ` (${q.title})` : ''}`,
@@ -753,6 +780,7 @@ async function answerQuestionsV3(
     '=== CANDIDATE ===',
     candidateBlockForQuestions(client),
     '',
+    ...confirmationBlock(confirmedCriteria),
     '=== INSTRUCTIONS ===',
     instructions || '(none)',
     '',
@@ -935,6 +963,7 @@ async function generateParallelV3(
     storyGateOverride?: boolean
     previousJobTitle?: string
     previousSpeciality?: string
+    confirmedCriteria?: ConfirmedCriteria
   },
   style: '1' | '2'
 ): Promise<{
@@ -970,85 +999,50 @@ async function generateParallelV3(
     console.warn(`STORY_CHECK: ${storyWarning} (client ${client.id})`)
   }
 
-  // ── Step 1: one criteria extraction + trust intel (parallel) ────────────────
+  // ── Step 1: the criteria list + trust intel ─────────────────────────────────
   // This single list drives the generation prompt, the audit, the patch and the UI,
   // so the writer and the checker always number and word the criteria identically.
-  const safeRawText = jobData.rawText ?? ''
-  const rawTextForExtract = safeRawText.length <= 24000
-    ? safeRawText
-    : safeRawText.slice(0, 8000) + safeRawText.slice(-16000)
+  // When the candidate has already ticked the checklist, that list is used as it stands.
+  const confirmed = options.confirmedCriteria ?? null
+  let essentialCriteria: string[]
+  let desirableCriteria: string[]
+  let criteriaMethods: Record<string, string>
+  let trustValues: string[]
+  let jobSummary: string
+  let extractedTitle: string
+  let extractedOrg: string
+  let intelResult: Awaited<ReturnType<typeof fetchTrustIntel>> = null
+  let confirmation: Record<string, { ticked: boolean; example?: string }> | undefined
 
-  const EXTRACT_SYSTEM = `You are an NHS job application analyst. Read the whole job posting; the person specification is often at the END.
-Return ONLY valid JSON, no markdown, in this shape:
-{"essential":[{"text":"...","method":"A"}],"desirable":[{"text":"...","method":"A"}],"trustValues":["..."],"jobSummary":"...","jobTitle":"...","organisation":"..."}
-Rules:
-- "essential" and "desirable": EVERY person specification criterion from every section (Qualifications, Experience, Knowledge, Skills, Aptitudes, Values, Other requirements). One criterion per item, in the order they appear, using the advert's exact wording. Split a bullet only when it clearly lists separate requirements. Do not include job duties.
-- "method": how the advert says the criterion is assessed: A (application form), I (interview), T (test), C (certificate or document check), or a combination such as "A/I". If the advert does not say, use "C" for a bare qualification, professional registration, DBS, driving licence or right-to-work requirement, and "A" for everything else.
-- "trustValues": the organisation's own stated values exactly as written in the advert (for example "Kind", "Respectful", "Teamwork"). Empty array if the advert does not state them.
-- "jobSummary": one or two plain sentences on the role, the service and the band.
-- "jobTitle" and "organisation": the advertised job title and the employing organisation exactly as written in the advert, or "" if not stated.`
-
-  const runExtract = (model: string) => anthropic.messages.create({
-    model,
-    max_tokens: 4000,
-    temperature: 0,
-    system: EXTRACT_SYSTEM,
-    messages: [{ role: 'user', content: `Job posting:\n\n${rawTextForExtract}` }],
-  } as MessageCreateParamsNonStreaming, { timeout: 90000 }).catch(() => null)
-
-  let essentialCriteria: string[] = []
-  let desirableCriteria: string[] = []
-  const criteriaMethods: Record<string, string> = {}
-  let trustValues: string[] = []
-  let jobSummary = ''
-  let extractedTitle = ''
-  let extractedOrg = ''
-
-  const parseExtract = (msg: Anthropic.Message | null): boolean => {
-    if (!msg) return false
-    try {
-      const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
-      const jsonMatch = text.match(/\{[\s\S]*\}/)
-      if (!jsonMatch) return false
-      const parsed = JSON.parse(jsonMatch[0])
-      const read = (arr: unknown): string[] => {
-        if (!Array.isArray(arr)) return []
-        const out: string[] = []
-        for (const item of arr) {
-          const text = (typeof item === 'string' ? item : (item as { text?: unknown })?.text)
-          if (typeof text !== 'string' || !text.trim()) continue
-          const clean = text.trim()
-          const method = typeof item === 'object' && item && typeof (item as { method?: unknown }).method === 'string'
-            ? ((item as { method: string }).method.toUpperCase().match(/[AITC]/g) ?? ['A']).join('/')
-            : 'A'
-          if (!out.includes(clean)) { out.push(clean); criteriaMethods[clean] = method }
-        }
-        return out
-      }
-      const ess = read(parsed.essential)
-      if (ess.length === 0) return false
-      essentialCriteria = ess
-      desirableCriteria = read(parsed.desirable).filter(c => !ess.includes(c))
-      trustValues = Array.isArray(parsed.trustValues) ? parsed.trustValues.filter((v: unknown) => typeof v === 'string' && v.trim()).slice(0, 8) : []
-      jobSummary = typeof parsed.jobSummary === 'string' ? parsed.jobSummary : ''
-      extractedTitle = typeof parsed.jobTitle === 'string' ? parsed.jobTitle.trim() : ''
-      extractedOrg = typeof parsed.organisation === 'string' ? parsed.organisation.trim() : ''
-      return true
-    } catch { return false }
+  if (confirmed) {
+    essentialCriteria = confirmed.essential.map(c => c.text)
+    desirableCriteria = confirmed.desirable.map(c => c.text)
+    criteriaMethods = {}
+    confirmation = {}
+    for (const c of [...confirmed.essential, ...confirmed.desirable]) {
+      criteriaMethods[c.text] = c.method || 'A'
+      confirmation[c.text] = { ticked: c.ticked, example: c.example }
+    }
+    trustValues = confirmed.trustValues ?? []
+    jobSummary = confirmed.jobSummary ?? ''
+    extractedTitle = confirmed.jobTitle ?? ''
+    extractedOrg = confirmed.organisation ?? ''
+    intelResult = jobData.organisation ? await fetchTrustIntel(jobData.organisation).catch(() => null) : null
+    console.log(`V3_CONFIRMED ticked=${Object.values(confirmation).filter(v => v.ticked).length} of ${Object.keys(confirmation).length}`)
+  } else {
+    const [extracted, intel] = await Promise.all([
+      extractCriteria(jobData.rawText, anthropic, generationModel),
+      jobData.organisation ? fetchTrustIntel(jobData.organisation).catch(() => null) : Promise.resolve(null),
+    ])
+    essentialCriteria = extracted.essential
+    desirableCriteria = extracted.desirable
+    criteriaMethods = extracted.methods
+    trustValues = extracted.trustValues
+    jobSummary = extracted.jobSummary
+    extractedTitle = extracted.jobTitle
+    extractedOrg = extracted.organisation
+    intelResult = intel
   }
-
-  const [extractMsg, intelResult] = await Promise.all([
-    runExtract('claude-haiku-4-5-20251001'),
-    jobData.organisation ? fetchTrustIntel(jobData.organisation).catch(() => null) : Promise.resolve(null),
-  ])
-
-  // A statement written without the criteria list cannot be shortlisted, so if the
-  // fast extraction fails or is cut off, repeat it once on the stronger model.
-  if (!parseExtract(extractMsg)) {
-    console.warn(`V3_EXTRACT fast extraction failed (stop_reason=${extractMsg?.stop_reason ?? 'no-response'}) — retrying on ${generationModel}`)
-    parseExtract(await runExtract(generationModel))
-  }
-  console.log(`V3_EXTRACT essential=${essentialCriteria.length} desirable=${desirableCriteria.length} trustValues=${trustValues.length}`)
 
   // Pasted adverts arrive without a title or organisation; take them from the advert text.
   if ((!jobData.jobTitle && extractedTitle) || (!jobData.organisation && extractedOrg)) {
@@ -1068,7 +1062,7 @@ Rules:
   if (appMode === 'questions-only') {
     if (questionList.length === 0) throw new Error('Please add at least one question to answer.')
     const answers = await cleanNameFromStatementV3(
-      await answerQuestionsV3(client, jobData, questionList, trustIntelText, trustValues, generationModel, options.instructions, undefined, { title: options.previousJobTitle, speciality: options.previousSpeciality }),
+      await answerQuestionsV3(client, jobData, questionList, trustIntelText, trustValues, generationModel, options.instructions, undefined, { title: options.previousJobTitle, speciality: options.previousSpeciality }, options.confirmedCriteria),
       client.full_name
     )
     return {
@@ -1091,7 +1085,7 @@ Rules:
     desirableCriteria,
     { ...options, style },
     trustIntelText,
-    { methods: criteriaMethods, trustValues }
+    { methods: criteriaMethods, trustValues, confirmation }
   )
   const v3SystemPrompt = getEnglandWalesV3Prompt()
 
@@ -1244,7 +1238,7 @@ Rules:
 
   if (appMode === 'statement-questions' && questionList.length > 0) {
     const answers = await cleanNameFromStatementV3(
-      await answerQuestionsV3(client, jobData, questionList, trustIntelText, trustValues, generationModel, options.instructions, statement, { title: options.previousJobTitle, speciality: options.previousSpeciality }),
+      await answerQuestionsV3(client, jobData, questionList, trustIntelText, trustValues, generationModel, options.instructions, statement, { title: options.previousJobTitle, speciality: options.previousSpeciality }, options.confirmedCriteria),
       client.full_name
     )
     statement = `${statement}\n\nApplication Questions\n\n${answers}`
@@ -1797,6 +1791,7 @@ async function generateParallel(
     storyGateOverride?: boolean
     previousJobTitle?: string
     previousSpeciality?: string
+    confirmedCriteria?: ConfirmedCriteria
   },
   region: 'scotland' | 'england-wales',
   style: '1' | '2'
@@ -2173,6 +2168,7 @@ export async function generateStatement(
     storyGateOverride?: boolean
     previousJobTitle?: string
     previousSpeciality?: string
+    confirmedCriteria?: ConfirmedCriteria
   } = {}
 ): Promise<{
   statement: string
@@ -2196,6 +2192,7 @@ export async function generateStatement(
     storyGateOverride: options.storyGateOverride,
     previousJobTitle: options.previousJobTitle,
     previousSpeciality: options.previousSpeciality,
+    confirmedCriteria: options.confirmedCriteria,
   }
 
   if (region === 'scotland' || region === 'england-wales') {

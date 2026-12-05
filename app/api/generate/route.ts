@@ -9,6 +9,7 @@ import { runNHSV3Pipeline } from '@/lib/nhs-v3-pipeline'
 import { applyReplacements } from '@/lib/bannedWords'
 import { stripLeadingCommentary } from '@/lib/sanitize-statement'
 import { publicAnalysis } from '@/lib/public-analysis'
+import { normaliseConfirmed } from '@/lib/extract-criteria'
 
 // ── Banned-word replacement map — cached in-process for 5 minutes ─────────────
 let bwCache: { map: Map<string, string>; expiresAt: number } | null = null
@@ -66,6 +67,7 @@ export async function POST(req: NextRequest) {
     storyGateOverride,
     previousJobTitle,
     previousSpeciality,
+    confirmedCriteria,
   } = await req.json()
 
   if (!client_code || !vacancy_url || !jobData) {
@@ -79,6 +81,7 @@ export async function POST(req: NextRequest) {
   if (!prevTitle) {
     return NextResponse.json({ error: 'Please enter the previous job title before generating.' }, { status: 400 })
   }
+  const confirmed = normaliseConfirmed(confirmedCriteria)
   const previousRoleLine = `PREVIOUS ROLE FOR THIS APPLICATION: describe the candidate's previous workplace (the "Previous" entry in Work history) with the job title "${prevTitle}"${prevSpeciality ? ` in the speciality "${prevSpeciality}"` : ''}. Set the examples there${prevSpeciality ? ' to evidence this speciality' : ' in the speciality of the advertised role'}. Keep the employer name and dates as given, and do not change the current role.`
   const instructionsWithRole = [typeof instructions === 'string' ? instructions.trim() : '', previousRoleLine].filter(Boolean).join('\n\n')
 
@@ -192,6 +195,7 @@ export async function POST(req: NextRequest) {
       instructions: instructionsWithRole,
       previousJobTitle: prevTitle,
       previousSpeciality: prevSpeciality,
+      confirmedCriteria: confirmed ?? undefined,
       style: style || '1',
       specificQuestions,
       rewriteInstruction,
@@ -318,20 +322,28 @@ export async function POST(req: NextRequest) {
     : promptRegion === 'scotland' ? 'scotland'
     : null
   const useV3Pipeline = promptVersion === 'v3' && pipelineRegion === 'england-wales'
+  // Only the criteria the candidate ticked are checked and repaired; unticked ones are not claimed.
+  const pipelineAnalysis = analysis && confirmed
+    ? {
+        ...analysis,
+        essentialCriteria: confirmed.essential.filter(c => c.ticked).map(c => c.text),
+        desirableCriteria: confirmed.desirable.filter(c => c.ticked).map(c => c.text),
+      }
+    : analysis
   if (
     pipelineRegion &&
     applicationMode !== 'questions-only' &&
     applicationMode !== 'statement-questions' &&
-    analysis &&
-    (analysis.essentialCriteria?.length ?? 0) > 0 &&
+    pipelineAnalysis &&
+    (pipelineAnalysis.essentialCriteria?.length ?? 0) > 0 &&
     !rewriteInstruction
   ) {
     try {
       const pipeline = pipelineRegion === 'scotland'
-        ? await runScotlandPipeline(statement, analysis, client)
+        ? await runScotlandPipeline(statement, pipelineAnalysis, client)
         : useV3Pipeline
-          ? await runNHSV3Pipeline(statement, analysis, client, { title: prevTitle, speciality: prevSpeciality })
-          : await runNHSV2Pipeline(statement, analysis, client)
+          ? await runNHSV3Pipeline(statement, pipelineAnalysis, client, { title: prevTitle, speciality: prevSpeciality })
+          : await runNHSV2Pipeline(statement, pipelineAnalysis, client)
       coverageReport = pipeline
       if (pipeline.patchedStatement) {
         // Clean em-dashes from patched statement (Haiku may still generate them despite the prompt rule)
