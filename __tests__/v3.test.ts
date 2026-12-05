@@ -455,11 +455,10 @@ describe('publicAnalysis', () => {
     expect(JSON.stringify(out)).not.toMatch(/thin profile|GAPS/)
   })
 
-  it('never sends the profile warning or suitability flag, even to admin', () => {
+  it('sends admin the same plain list: no notes, gaps, questions or warnings', () => {
     const out = publicAnalysis(full, true)
-    expect(out.storyWarning).toBeUndefined()
-    expect(out.meetsAllEssential).toBeUndefined()
-    expect(out.notes).toBe('GAPS: ...')
+    expect(Object.keys(out).sort()).toEqual(['criteriaMethods', 'desirableCriteria', 'essentialCriteria', 'jobSummary', 'keyDuties'])
+    expect(JSON.stringify(out)).not.toMatch(/thin profile|GAPS|notesParsed|questions/)
   })
 
   it('handles no analysis', () => {
