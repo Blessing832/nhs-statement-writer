@@ -371,7 +371,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength } from './sanitize-statement'
+import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications } from './sanitize-statement'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -412,6 +412,9 @@ const V3_ORDINARY_NHS_WORDS = new Set([
 ])
 
 const V3_TELL_DESCRIPTIONS: Record<string, string> = {
+  'belief-claim': 'a statement of belief ("I view... as core") (replace it with what the candidate did in one real situation, or cut it)',
+  'training-claim': 'saying training is "current" (name the course and year only if the profile gives them, otherwise cut it)',
+  'internal-doc': 'a Trust-internal competency document (remove the sentence unless the candidate confirmed it)',
   'summary-claim': 'a summary claim of skills (replace it with one specific fact about the candidate or the job, or cut it)',
   'trust-praise': 'praise of the Trust (replace it with one plain fact from the advert or a personal reason)',
   'form-line': 'a form-style line (write a plain sentence such as "I hold a Level 3 Diploma in Health and Social Care.")',
@@ -446,7 +449,7 @@ async function applyV3WordFilter(
   essentialCriteria: string[],
   desirableCriteria: string[],
   dbRows: Array<{ word: string; replacement: string; enabled: boolean }>,
-  ctx: { children: boolean } = { children: false }
+  ctx: { children: boolean; allowedText?: string; qualifications?: string[] } = { children: false }
 ): Promise<string> {
   const { scanBanned } = await import('./bannedWords')
   const allCriterionText = [...essentialCriteria, ...desirableCriteria].join(' ').toLowerCase()
@@ -486,6 +489,24 @@ async function applyV3WordFilter(
   // A sentence that repeats a long run of the person specification word for word is a claim, not evidence.
   for (const s of findCriterionEchoes(sentences, [...essentialCriteria, ...desirableCriteria])) {
     flag(s, V3_TELL_DESCRIPTIONS['criterion-echo'])
+  }
+
+  // Procedures and competencies must come from the candidate's own profile or something they ticked.
+  for (const f of findUnbackedCompetencies(sentences, ctx.allowedText ?? '')) {
+    if (ctx.allowedText === undefined) break
+    flag(f.sentence, `mentioning ${f.terms.join(', ')}, which is not in the candidate's profile (remove it and keep the rest of the sentence)`)
+  }
+
+  // A Trust-internal competency document is only mentioned if the candidate confirmed it.
+  if (ctx.allowedText !== undefined && !/competency document/i.test(ctx.allowedText)) {
+    for (const s of sentences) if (/\bcompetency document\b/i.test(s)) flag(s, V3_TELL_DESCRIPTIONS['internal-doc'])
+  }
+
+  // A certificate or diploma named in the opening and again under Qualifications and Requirements.
+  if (ctx.qualifications?.length) {
+    for (const s of findRepeatedQualifications(statement.split(/\n\n+/).filter(p => p.trim()), ctx.qualifications)) {
+      flag(s, 'a qualification that is stated again under Qualifications and Requirements (remove it from the opening)')
+    }
   }
 
   // At most two lists of three in the whole statement.
@@ -1255,7 +1276,21 @@ async function generateParallelV3(
       const { data } = await supabaseAdmin.from('banned_words').select('word, replacement, enabled')
       dbRows = (data ?? []) as Array<{ word: string; replacement: string; enabled: boolean }>
     } catch { /* non-critical */ }
-    statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, { children: detectJobContext(jobData).children })
+    const profileText = [
+      client.work_history, client.qualifications, client.skills, client.background, client.special_instructions,
+      client.q_difficult_situation, client.q_proudest_moment, client.q_colleagues_say, client.q_skills_equipment,
+    ].filter(Boolean).join('\n')
+    const ticked = confirmed
+      ? [...confirmed.essential, ...confirmed.desirable].filter(x => x.ticked).map(x => `${x.text} ${x.example ?? ''}`).join('\n')
+      : ''
+    const filterCtx = {
+      children: detectJobContext(jobData).children,
+      allowedText: `${profileText}\n${ticked}\n${options.instructions ?? ''}`,
+      qualifications: (client.qualifications ?? '').split(/[\n,;]/).map(q => q.trim()).filter(Boolean),
+    }
+    statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, filterCtx)
+    // A second pass catches anything the first rewrite left or introduced; it costs nothing when nothing is flagged.
+    statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, filterCtx)
   } catch (err) {
     console.warn('V3 word filter failed (non-fatal):', err)
   }

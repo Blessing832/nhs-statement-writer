@@ -39,6 +39,7 @@ export function cleanPunctuation(text: string): string {
     .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
     .replace(/\s*[–—]\s*/g, ', ')
     .replace(/[ \t]+-[ \t]+/g, ', ')
+    .replace(/[ \t]+-(?=[.,;:!?)]|[ \t]*$)/gm, '')
     .replace(/,\s*,/g, ',')
     .replace(/[ \t]+,/g, ',')
     .replace(/[ \t]{2,}/g, ' ')
@@ -76,4 +77,47 @@ export function isUniformLength(lengths: number[]): boolean {
   const min = Math.min(...lengths)
   const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length
   return max - min <= 30 && mean >= 70
+}
+
+// Procedures and competencies that need training or sign-off. They may only appear when the candidate's
+// own profile (or something they ticked) mentions them.
+const COMPETENCY_TERMS: Array<[string, RegExp]> = [
+  ['venepuncture', /venepunct/i],
+  ['cannulation', /cannulat/i],
+  ['catheter care', /cathet/i],
+  ['urinalysis', /urinalys|urine test/i],
+  ['point-of-care testing', /point[- ]of[- ]care/i],
+  ['blood glucose testing', /blood glucose|glucometer/i],
+  ['ECG', /\becg\b|electrocardio/i],
+  ['phlebotomy', /phlebotom/i],
+  ['tracheostomy care', /tracheost/i],
+  ['NG tube care', /\bng tube|nasogastric/i],
+  ['syringe driver', /syringe driver/i],
+  ['intravenous therapy', /\bintravenous\b|\biv (?:fluids|drugs?|medication|therapy)/i],
+  ['medicines administration', /medic(?:ine|ation)s? (?:administration|round)|administer(?:ed|ing)? (?:medic|drug)/i],
+]
+
+export function findUnbackedCompetencies(sentences: string[], allowedText: string): Array<{ sentence: string; terms: string[] }> {
+  const out: Array<{ sentence: string; terms: string[] }> = []
+  for (const sentence of sentences) {
+    const terms = COMPETENCY_TERMS.filter(([, re]) => re.test(sentence) && !re.test(allowedText)).map(([label]) => label)
+    if (terms.length) out.push({ sentence, terms })
+  }
+  return out
+}
+
+// A certificate or diploma named in the opening and again later. It belongs only under Qualifications and Requirements.
+export function findRepeatedQualifications(paragraphs: string[], qualifications: string[]): string[] {
+  const kinds = /\b(certificate|diploma|nvq|gcse|degree|bsc|msc|ba)\b/i
+  const quals = qualifications.map(q => q.trim()).filter(q => q.length >= 8 && q.length <= 80 && kinds.test(q))
+  const found = new Set<string>()
+  const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  for (const q of quals) {
+    const re = new RegExp(escape(q), 'i')
+    const where = paragraphs.map((p, i) => (re.test(p) ? i : -1)).filter(i => i >= 0)
+    if (where.length >= 2 && where[0] === 0) {
+      for (const sentence of paragraphs[0].match(/[^.!?]+[.!?]*/g) ?? []) if (re.test(sentence)) found.add(sentence.trim())
+    }
+  }
+  return [...found]
 }

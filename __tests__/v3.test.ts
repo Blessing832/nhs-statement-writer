@@ -648,3 +648,58 @@ describe('remaining AI-writing tells', () => {
     }
   })
 })
+
+describe('second review: checks from the King\'s statement', () => {
+  const words = (s: string) => scanBanned(s, { all: true }).map(h => h.word)
+  const { cleanPunctuation, findUnbackedCompetencies, findRepeatedQualifications } = require('../lib/sanitize-statement')
+
+  it('removes a stray hyphen left before a full stop', () => {
+    expect(cleanPunctuation('in my previous role as a Senior Healthcare Assistant -.')).toBe('in my previous role as a Senior Healthcare Assistant.')
+    expect(cleanPunctuation('Assistant - in Acute')).toBe('Assistant, in Acute')
+    expect(cleanPunctuation('a well-known ward')).toBe('a well-known ward')
+  })
+
+  it('flags procedures that are not in the candidate\'s profile', () => {
+    const profile = 'Medical Secretary at Faith Foundation Hospital. Training in ECG and phlebotomy. Level 3 Diploma.'
+    const s = [
+      'I have completed competency training in ECG recording and phlebotomy.',
+      'My phlebotomy training covers venepuncture and cannulation.',
+      'I have also assisted with specimen collection and catheter care following sign-off.',
+      'I took point-of-care tests including blood glucose and urinalysis.',
+      'I repeated the observations and told the nurse in charge.',
+    ]
+    const out = findUnbackedCompetencies(s, profile)
+    expect(out.map((o: { sentence: string }) => o.sentence)).toEqual([s[1], s[2], s[3]])
+    expect(out[0].terms).toEqual(['venepuncture', 'cannulation'])
+    expect(out[2].terms).toEqual(expect.arrayContaining(['point-of-care testing', 'blood glucose testing', 'urinalysis']))
+  })
+
+  it('allows a procedure the candidate ticked or listed', () => {
+    expect(findUnbackedCompetencies(['I performed venepuncture on the ward.'], 'Venepuncture and ECG training')).toEqual([])
+  })
+
+  it('finds a certificate repeated in the opening', () => {
+    const paragraphs = [
+      'I work as a Medical Secretary. I hold a National Care Certificate and a Level 3 Diploma in Health and Social Care. I worked on the ward.',
+      'Qualifications and Requirements',
+      'I hold the National Care Certificate and a Level 3 Diploma in Health and Social Care.',
+    ]
+    const out = findRepeatedQualifications(paragraphs, ['Care Certificate', 'Level 3 Diploma in Health and Social Care', 'BSc Public Health'])
+    expect(out).toEqual(['I hold a National Care Certificate and a Level 3 Diploma in Health and Social Care.'])
+  })
+
+  it('flags belief claims, "current" training and absolute phrases', () => {
+    expect(words('I view collaboration, reliability, and supporting safe care as core to the role.')).toContain('belief-claim')
+    expect(words('My phlebotomy, ECG and clinical skills training are current.')).toContain('training-claim')
+    expect(words('This kind of support is something I carried into every patient interaction.')).toContain('claim-phrase')
+    expect(words('Over several years I built consistent experience in observations and documentation.')).toContain('summary-claim')
+  })
+
+  it('does not flag plain evidence sentences', () => {
+    for (const s of [
+      'I noticed the respiratory rate had risen across two readings.',
+      'I stayed with the patient until the nurse in charge arrived.',
+      'I used Microsoft Word to write letters to patients.',
+    ]) expect(words(s)).toEqual([])
+  })
+})
