@@ -34,10 +34,18 @@ EVIDENCE STRENGTH
 - Do not state a trait without proof ("I plan journeys carefully"). Back it with a fact ("I hold a full UK driving licence").
 - Every claim of NHS experience names the service and the dates, as given in CANDIDATE.
 
+SPECIFICS: MEASUREMENTS, TOOLS, EQUIPMENT AND PROCEDURES
+- Every example names the measurements, the tools and equipment, and the procedure steps in the order they happened.
+- Give every measurement its unit: blood pressure in mmHg, pulse and respiratory rate per minute, oxygen saturation in %, temperature in °C, blood glucose in mmol/L, fluids in mL, weight in kg, time in minutes.
+- Name the device or chart: pulse oximeter, sphygmomanometer, thermometer, NEWS2 chart (PEWS chart for children), fluid balance chart, weighing scales, hoist and sling, bed-rail assessment, hand gel and PPE, call bell, handover sheet, the record system by name.
+- Use the everyday equipment, measurements and procedures of the job at that band and ward, even when the profile does not list them. Anything that needs training or sign-off follows the rule under EVIDENCE, NOT CLAIMS.
+- A CONFIRMED DUTIES list, when given, is what the candidate has actually done: take the tools, equipment and procedures from it first.
+- Measurements must make clinical sense for the patient group and for the story (a deteriorating adult: respiratory rate rising, blood pressure falling, oxygen saturation dropping). Never give a measurement that contradicts the outcome.
+
 EVIDENCE, NOT CLAIMS
-- Every paragraph passes the evidence test: it names a setting, gives a number or a timeframe, describes the actions in order, and says what happened. A sentence that states a quality ("accurate", "reliable", "compassionate", "inclusive") must sit next to the fact that shows it, in the same paragraph.
+- Every paragraph passes the evidence test: it names a setting, gives a measurement with its unit or a count, names the tool or equipment used, describes the actions in order, and says what happened. A sentence that states a quality ("accurate", "reliable", "compassionate", "inclusive") must sit next to the fact that shows it, in the same paragraph.
 - Never write absolutes or claim endings: "at all times", "always", "has been consistent across my roles", "I make a point of", "I pride myself", "this approach ensures". End a paragraph on what happened, not on what it proves.
-- Name a course, a provider or a year only when CANDIDATE gives it. Never invent a procedure or a competency. Venepuncture, cannulation, catheter care, point-of-care testing, ECG and similar skills are stated only if CANDIDATE lists them or the criterion is [CONFIRMED]. Constructed examples use only ordinary tasks of the job at that band (observations, personal care, handover, records, telephone calls).
+- Name a course, a provider or a year only when CANDIDATE gives it. Never invent a trained procedure or a competency. Venepuncture, cannulation, catheter care, point-of-care testing, ECG and similar skills that need training or sign-off are stated only if CANDIDATE lists them, a CONFIRMED criterion or a CONFIRMED duty covers them, or the criterion is [CONFIRMED]. Everyday tasks of the job at that band (observations, personal care, moving and handling, records, telephone calls) need no listing.
 - Never state or assume whether the candidate is an internal or an external applicant, their DBS status or consent, or any Trust-internal competency document, unless CANDIDATE says so. For a DBS criterion write only that the candidate will complete the check as required, and only if it is [CONFIRMED] or untagged. For an internal-only criterion say nothing.
 - Where CANDIDATE shows a role that naturally evidences a criterion, use it. A secretary or administration role evidences telephone calls, taking and relaying messages, drafting letters and reports in Word, and record keeping.
 - GCSEs are graded 9 to 1 or A* to G. Never write "Credit" for a GCSE. For an equivalent qualification name the country and the grading system exactly as CANDIDATE gives them.

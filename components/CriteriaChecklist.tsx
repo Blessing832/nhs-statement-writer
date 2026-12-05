@@ -7,6 +7,7 @@ type Group = 'essential' | 'desirable'
 export interface ChecklistDraft {
   ticked: Record<string, boolean>
   examples: Record<string, string>
+  duties: Record<number, boolean>
 }
 const keyOf = (g: Group, i: number) => `${g}:${i}`
 
@@ -48,6 +49,30 @@ export function CriteriaChecklist({
   const [examples, setExamples] = useState<Record<string, string>>(draft?.examples ?? {})
   const [openExample, setOpenExample] = useState<Record<string, boolean>>({})
 
+  // Duties of the role the applicant confirms they have done (shown in a pop-up under the criteria)
+  const duties = data.duties ?? []
+  const [dutiesDone, setDutiesDone] = useState<Record<number, boolean>>(draft?.duties ?? {})
+  const [dutiesOpen, setDutiesOpen] = useState(false)
+  const dutiesDoneCount = duties.filter((_, i) => dutiesDone[i]).length
+  const allDutiesDone = duties.length > 0 && dutiesDoneCount === duties.length
+  const dutiesAllRef = useRef<HTMLInputElement>(null)
+  const dutiesCloseRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (dutiesAllRef.current) dutiesAllRef.current.indeterminate = dutiesDoneCount > 0 && !allDutiesDone
+  }, [dutiesDoneCount, allDutiesDone, dutiesOpen])
+  useEffect(() => {
+    if (!dutiesOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDutiesOpen(false) }
+    document.addEventListener('keydown', onKey)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dutiesCloseRef.current?.focus()
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [dutiesOpen])
+
   const tickedCount = allKeys.filter(k => ticked[k]).length
   const allTicked = tickedCount === allKeys.length && allKeys.length > 0
   const someTicked = tickedCount > 0 && !allTicked
@@ -74,6 +99,7 @@ export function CriteriaChecklist({
     onSubmit({
       essential: build('essential', data.essential),
       desirable: build('desirable', data.desirable),
+      duties: duties.map((text, i) => ({ text, done: dutiesDone[i] === true })),
       trustValues: data.trustValues,
       jobSummary: data.jobSummary,
       jobTitle: data.jobTitle,
@@ -175,14 +201,103 @@ export function CriteriaChecklist({
         <div className="space-y-6">
           {renderGroup('Essential', 'essential', data.essential)}
           {renderGroup('Desirable', 'desirable', data.desirable)}
+
+          {duties.length > 0 && (
+            <section aria-label="Duties of this role" className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Duties of this role</h3>
+              <p className="text-sm text-gray-600 leading-relaxed">
+                Confirm the duties {admin ? `${subject} has` : 'you have'} done. The statement takes its tools, equipment, procedures and measurements from the duties confirmed.
+              </p>
+              <div className="flex items-center justify-between gap-3 mt-3">
+                <p className="text-xs text-gray-500" aria-live="polite">{dutiesDoneCount} of {duties.length} confirmed</p>
+                <button
+                  type="button"
+                  onClick={() => setDutiesOpen(true)}
+                  disabled={disabled}
+                  className="px-4 py-2 text-sm font-semibold text-white rounded-md cursor-pointer min-h-[44px]"
+                  style={{ backgroundColor: '#0B4F6C' }}
+                >
+                  Review duties
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       </div>
+
+      {dutiesOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40" onClick={() => setDutiesOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Duties of this role"
+            className="bg-white w-full sm:max-w-xl max-h-[88vh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 pt-5 pb-3 border-b border-gray-100">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-base font-bold text-gray-900">Duties of this role</h3>
+                <button
+                  ref={dutiesCloseRef}
+                  type="button"
+                  onClick={() => setDutiesOpen(false)}
+                  aria-label="Close"
+                  className="text-2xl leading-none text-gray-400 hover:text-gray-600 cursor-pointer min-w-[44px] min-h-[44px]"
+                >
+                  ×
+                </button>
+              </div>
+              <p className="text-sm text-gray-600 mt-1">Tick each duty {admin ? `${subject} has` : 'you have'} done in {admin ? 'their' : 'your'} work.</p>
+              <label className="flex items-center gap-3 cursor-pointer min-h-[44px] mt-2">
+                <input
+                  ref={dutiesAllRef}
+                  type="checkbox"
+                  checked={allDutiesDone}
+                  onChange={(e) => {
+                    const next: Record<number, boolean> = {}
+                    duties.forEach((_, i) => { next[i] = e.target.checked })
+                    setDutiesDone(next)
+                  }}
+                  className="h-5 w-5 accent-[#0B4F6C]"
+                />
+                <span className="text-sm font-semibold text-gray-800">{admin ? `${subject} has` : 'I have'} done all of these duties</span>
+              </label>
+            </div>
+            <ul className="overflow-y-auto px-5 py-3 space-y-1">
+              {duties.map((d, i) => (
+                <li key={i}>
+                  <label className="flex items-start gap-3 cursor-pointer min-h-[44px] py-1.5">
+                    <input
+                      type="checkbox"
+                      checked={dutiesDone[i] === true}
+                      onChange={(e) => setDutiesDone(prev => ({ ...prev, [i]: e.target.checked }))}
+                      className="mt-1 h-5 w-5 flex-shrink-0 accent-[#0B4F6C]"
+                    />
+                    <span className="text-sm text-gray-800 leading-snug">{d}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between gap-3">
+              <p className="text-xs text-gray-500">{dutiesDoneCount} of {duties.length} confirmed</p>
+              <button
+                type="button"
+                onClick={() => setDutiesOpen(false)}
+                className="px-5 py-2.5 text-sm font-semibold text-white rounded-md cursor-pointer min-h-[44px]"
+                style={{ backgroundColor: '#0B4F6C' }}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-200 px-4 py-3">
         <div className="max-w-2xl mx-auto flex items-center gap-3">
           <button
             type="button"
-            onClick={() => onBack({ ticked, examples })}
+            onClick={() => onBack({ ticked, examples, duties: dutiesDone })}
             disabled={disabled}
             className="px-4 py-3 text-sm font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 cursor-pointer min-h-[44px]"
           >

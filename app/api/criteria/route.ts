@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
     jobSummary: extracted.jobSummary,
     jobTitle: extracted.jobTitle,
     organisation: extracted.organisation,
+    duties: extracted.duties,
   }
   return NextResponse.json(body)
 }

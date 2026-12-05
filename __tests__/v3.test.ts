@@ -703,3 +703,72 @@ describe('second review: checks from the King\'s statement', () => {
     ]) expect(words(s)).toEqual([])
   })
 })
+
+describe('specifics and confirmed duties', () => {
+  const { findParagraphsLackingSpecifics } = require('../lib/sanitize-statement')
+  const { normaliseConfirmed } = require('../lib/extract-criteria')
+  const { buildV3UserPrompt } = require('../lib/claude')
+  const { getEnglandWalesV3Prompt } = require('../lib/prompts/england-wales-v3')
+  const { getEnglandWalesQuestionsPrompt } = require('../lib/prompts/england-wales-questions')
+
+  const filler = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
+  const vague = `I looked after patients on the ward and made sure they were comfortable and safe, talking to them and the team throughout the day and reporting concerns to colleagues when needed. ${filler(25)}.`
+  const specific = `I took blood pressure with the sphygmomanometer: 96/58 mmHg, down from 128/76 mmHg an hour earlier, and a respiratory rate of 24 breaths per minute on the NEWS2 chart. ${filler(30)}.`
+
+  it('finds body paragraphs with no measurement and no named tool', () => {
+    const paragraphs = [
+      `I work as a healthcare assistant. ${filler(60)}.`,
+      'Clinical Skills',
+      vague,
+      specific,
+      'Motivation text here. ' + filler(10),
+      'Values text here. ' + filler(10),
+      'Closing text here. ' + filler(10),
+    ]
+    expect(findParagraphsLackingSpecifics(paragraphs)).toEqual([2])
+  })
+
+  it('does not ask for specifics in the qualifications lines', () => {
+    const paragraphs = [
+      `Opening paragraph. ${filler(60)}.`,
+      'Qualifications and Requirements',
+      `${vague}`,
+      specific,
+      'Motivation. ' + filler(10), 'Values. ' + filler(10), 'Closing. ' + filler(10),
+    ]
+    expect(findParagraphsLackingSpecifics(paragraphs)).toEqual([])
+  })
+
+  it('keeps confirmed duties and drops nothing else', () => {
+    const out = normaliseConfirmed({
+      essential: [{ text: 'Basic IT skills', ticked: true }],
+      desirable: [],
+      duties: [{ text: 'Take and record vital signs', done: true }, { text: 'Assist with hoist transfers', done: false }, { text: '', done: true }, 'junk'],
+    })
+    expect(out.duties).toEqual([
+      { text: 'Take and record vital signs', done: true },
+      { text: 'Assist with hoist transfers', done: false },
+    ])
+  })
+
+  it('tells the writer only the duties the candidate confirmed', () => {
+    const client = { work_history: 'Current: A\nPrevious: B', qualifications: '', skills: '', background: '' }
+    const job = { jobTitle: 'HCA', organisation: 'Trust', rawText: 'Band 3 role', jobDescription: '', personSpec: '', source: 'manual' }
+    const text = buildV3UserPrompt(client, job, ['Basic IT skills'], [], { style: '1' }, undefined, {
+      methods: {},
+      confirmation: { 'Basic IT skills': { ticked: true } },
+      duties: [{ text: 'Take and record vital signs', done: true }, { text: 'Assist with hoist transfers', done: false }],
+    })
+    expect(text).toContain('=== CONFIRMED DUTIES ===')
+    expect(text).toContain('- Take and record vital signs')
+    expect(text).not.toContain('Assist with hoist transfers')
+  })
+
+  it('has the specifics and confirmed duties rules in the prompts', () => {
+    for (const p of [getEnglandWalesV3Prompt(), getEnglandWalesQuestionsPrompt()]) {
+      expect(p).toContain('SPECIFICS: MEASUREMENTS, TOOLS, EQUIPMENT AND PROCEDURES')
+      expect(p).toContain('mmHg')
+      expect(p).toContain('CONFIRMED DUTIES')
+    }
+  })
+})

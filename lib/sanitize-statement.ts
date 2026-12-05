@@ -121,3 +121,23 @@ export function findRepeatedQualifications(paragraphs: string[], qualifications:
   }
   return [...found]
 }
+
+const MEASURE = /\b\d+(?:\.\d+)?\s?(?:mmhg|mmol(?:\/l)?|mls?|litres?|kg|degrees|bpm|breaths|beats|minutes?|mins?|hours?|beds?|patients?|times|per minute)\b|\b\d{2,3}\/\d{2,3}\b|\d\s?(?:°c|%)|\b\d+[- ]bed\b/i
+const TOOL = /\b(chart|oximeter|thermometer|sphygmomanometer|blood pressure (?:machine|cuff|monitor)|hoist|sling|monitor|scales|glucometer|commode|bed ?rail|call bell|handover sheet|hand gel|ppe|gloves|apron|trolley|news2|pews|sbar|waterlow|must tool|emis|systmone|nhims|microsoft word|excel|telephone|bleep|stethoscope|wheelchair|walking frame|pressure[- ]relieving|fluid balance|electronic record|record system)\b/i
+
+// Body paragraphs with no measurement and no named tool or equipment. Returns indexes into `paragraphs`.
+export function findParagraphsLackingSpecifics(paragraphs: string[]): number[] {
+  const isHeading = (p: string) => p.trim().split(/\s+/).length < 10 && !/[.!?]$/.test(p.trim())
+  const content = paragraphs.map((p, i) => ({ p, i })).filter(x => x.p.trim() && !isHeading(x.p))
+  const body = content.slice(1, -3)
+  const out: number[] = []
+  for (const { p, i } of body) {
+    // the plain qualification lines are not scenes
+    let h = i - 1
+    while (h >= 0 && !paragraphs[h].trim()) h--
+    if (h >= 0 && isHeading(paragraphs[h]) && /qualif|requirement/i.test(paragraphs[h])) continue
+    if (p.trim().split(/\s+/).length < 55) continue
+    if (!MEASURE.test(p) && !TOOL.test(p)) out.push(i)
+  }
+  return out
+}

@@ -152,6 +152,13 @@ export interface CriteriaChecklistData {
   jobSummary: string
   jobTitle: string
   organisation: string
+  // The duties listed in the advert, for the candidate to confirm they have done
+  duties: string[]
+}
+
+export interface ConfirmedDuty {
+  text: string
+  done: boolean
 }
 
 export interface ConfirmedCriterion {
@@ -164,6 +171,7 @@ export interface ConfirmedCriterion {
 export interface ConfirmedCriteria {
   essential: ConfirmedCriterion[]
   desirable: ConfirmedCriterion[]
+  duties?: ConfirmedDuty[]
   trustValues?: string[]
   jobSummary?: string
   jobTitle?: string

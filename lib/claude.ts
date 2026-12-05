@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/messages'
 import fs from 'fs'
 import path from 'path'
-import { Client, ScrapeResult, StatementAnalysis, ConfirmedCriteria } from './types'
+import { Client, ScrapeResult, StatementAnalysis, ConfirmedCriteria, ConfirmedDuty } from './types'
 import { getEnglandWalesPrompt } from './prompts/england-wales'
 import { getEnglandWalesV3Prompt } from './prompts/england-wales-v3'
 import { getScotlandPrompt } from './prompts/scotland'
@@ -217,7 +217,7 @@ export function buildV3UserPrompt(
     confirmedCriteria?: ConfirmedCriteria
   },
   trustIntelText: string | undefined,
-  extract: { methods?: Record<string, string>; trustValues?: string[]; confirmation?: Record<string, { ticked: boolean; example?: string }> } = {}
+  extract: { methods?: Record<string, string>; trustValues?: string[]; confirmation?: Record<string, { ticked: boolean; example?: string }>; duties?: ConfirmedDuty[] } = {}
 ): string {
   const rawText = buildRawText(jobData.rawText)
 
@@ -237,6 +237,14 @@ export function buildV3UserPrompt(
     'Desirable:',
     ...desirableCriteria.map((c, i) => `D${i + 1}. ${c} [METHOD: ${methodOf(c)}]${tagOf(c)}${exampleOf(c)}`),
   ].join('\n')
+
+  const dutiesBlock = extract.duties && extract.duties.length > 0
+    ? [
+        '=== CONFIRMED DUTIES ===',
+        'Duties of this role the candidate says they have done. Take tools, equipment, procedures and measurements from these.',
+        ...(extract.duties.some(d => d.done) ? extract.duties.filter(d => d.done).map(d => `- ${d.text}`) : ['(none confirmed)']),
+      ].join('\n')
+    : ''
 
   const FACTUAL_RE = /\b(GCSE|NVQ|diploma|degree|certificate|registered|registration|NMC|HCPC|DBS|driving licen[cs]e|right to work|shift pattern|weekends?|bank holidays?)\b/i
   const factualCriteria = [...essentialCriteria, ...desirableCriteria]
@@ -349,6 +357,7 @@ export function buildV3UserPrompt(
     criteriaBlock,
     '',
     ...(factualBlock ? [factualBlock, ''] : []),
+    ...(dutiesBlock ? [dutiesBlock, ''] : []),
     roleMatchBlock,
     '',
     contextBlock,
@@ -371,7 +380,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications } from './sanitize-statement'
+import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -752,6 +761,9 @@ function confirmationBlock(c?: ConfirmedCriteria | null): string[] {
     '=== NOT CONFIRMED (do not claim these) ===',
     ...(no.length ? no.map(x => `- ${x.text}`) : ['(none)']),
     '',
+    ...((c.duties ?? []).some(d => d.done)
+      ? ['=== CONFIRMED DUTIES (take tools, equipment, procedures and measurements from these) ===', ...(c.duties ?? []).filter(d => d.done).map(d => `- ${d.text}`), '']
+      : []),
   ]
 }
 
@@ -930,6 +942,59 @@ Rules: every duty in past tense; begin each with a strong past-tense action verb
 
 // The previous workplace must carry the job title typed in for this application. If the
 // writer left it out or changed it, fix the paragraphs that describe that workplace.
+// A scene with no measurement and no named tool reads as a claim. Add the ordinary measurements, tools and
+// equipment of the job, never a procedure that needs training unless the profile or a confirmed duty lists it.
+async function addSpecifics(
+  statement: string,
+  jobData: ScrapeResult,
+  allowedText: string,
+  model: string
+): Promise<string> {
+  const paragraphs = statement.split(/\n\n+/)
+  const lacking = findParagraphsLackingSpecifics(paragraphs).slice(0, 3)
+  if (lacking.length === 0) return statement
+  console.log(`V3_SPECIFICS paragraphs without measurements or tools: ${lacking.length}`)
+
+  const context = detectJobContext(jobData)
+  try {
+    const msg = await anthropic.messages.create({
+      model,
+      max_tokens: 1800,
+      temperature: 0.4,
+      system: 'You are a precise text editor. Reply with JSON only.',
+      messages: [{
+        role: 'user',
+        content: `JOB: ${jobData.jobTitle} at ${jobData.organisation}. Patient group: ${context.patientGroup}.
+
+Each numbered paragraph below lacks concrete specifics. Rewrite each so it includes one or two measurements with their units (blood pressure in mmHg, pulse and respiratory rate per minute, oxygen saturation in %, temperature in °C, fluids in mL, weight in kg, time in minutes), the named tool or equipment used (for example pulse oximeter, sphygmomanometer, NEWS2 or PEWS chart, fluid balance chart, hoist, call bell, handover sheet, the record system), and the steps of the procedure in order. Use only everyday equipment, measurements and tasks of this job at this band. Do not add venepuncture, cannulation, catheter care, point-of-care testing, ECG or any other procedure that needs training or sign-off unless it appears under ALLOWED. Measurements must make clinical sense for the story and the patient group. Keep the same facts, people, order and outcome. Keep each paragraph within 20% of its current length. Change nothing else.
+
+ALLOWED (the candidate's profile and confirmed duties):
+${allowedText.slice(0, 3000)}
+
+Return {"edits":[{"paragraph":<number>,"text":"<full paragraph>"}]}
+
+${lacking.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n')}`,
+      }],
+    } as MessageCreateParamsNonStreaming, { timeout: 60000 })
+    const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
+    const json = text.match(/\{[\s\S]*\}/)
+    const edits: Array<{ paragraph?: number; text?: string }> = json ? (JSON.parse(json[0]).edits ?? []) : []
+    const next = [...paragraphs]
+    for (const e of edits) {
+      const i = (e.paragraph ?? 0) - 1
+      const t = cleanPunctuation(tidyAnswers(e.text ?? ''))
+      if (!lacking.includes(i) || !t) continue
+      const ratio = t.length / Math.max(1, paragraphs[i].length)
+      if (ratio < 0.8 || ratio > 1.35) continue
+      next[i] = t
+    }
+    return next.join('\n\n')
+  } catch (err) {
+    console.warn('V3_SPECIFICS failed (non-fatal):', err instanceof Error ? err.message : err)
+    return statement
+  }
+}
+
 // When every body paragraph is about the same length the statement reads as machine-made. Cut the two
 // longest paragraphs down, using the existing trim (it only removes words, it never adds facts).
 async function varyParagraphLengths(statement: string, essential: string[], desirable: string[]): Promise<string> {
@@ -1151,7 +1216,7 @@ async function generateParallelV3(
     desirableCriteria,
     { ...options, style },
     trustIntelText,
-    { methods: criteriaMethods, trustValues, confirmation }
+    { methods: criteriaMethods, trustValues, confirmation, duties: confirmed?.duties }
   )
   const v3SystemPrompt = getEnglandWalesV3Prompt()
 
@@ -1268,6 +1333,22 @@ async function generateParallelV3(
   // ── Paragraph-level word limit enforcement ────────────────────────────────
   statement = await trimStatementV3(statement, essentialCriteria, desirableCriteria)
 
+  // What the candidate's own profile, ticked criteria and confirmed duties allow the statement to name.
+  const allowedText = [
+    client.work_history, client.qualifications, client.skills, client.background, client.special_instructions,
+    client.q_difficult_situation, client.q_proudest_moment, client.q_colleagues_say, client.q_skills_equipment,
+    ...(confirmed
+      ? [
+          ...[...confirmed.essential, ...confirmed.desirable].filter(x => x.ticked).map(x => `${x.text} ${x.example ?? ''}`),
+          ...(confirmed.duties ?? []).filter(d => d.done).map(d => d.text),
+        ]
+      : []),
+    options.instructions,
+  ].filter(Boolean).join('\n')
+
+  // ── Measurements, tools and equipment ─────────────────────────────────────
+  statement = await addSpecifics(statement, jobData, allowedText, generationModel)
+
   // ── V3 flag-mode word filter ───────────────────────────────────────────────
   const preFilterStatement = statement
   try {
@@ -1276,16 +1357,9 @@ async function generateParallelV3(
       const { data } = await supabaseAdmin.from('banned_words').select('word, replacement, enabled')
       dbRows = (data ?? []) as Array<{ word: string; replacement: string; enabled: boolean }>
     } catch { /* non-critical */ }
-    const profileText = [
-      client.work_history, client.qualifications, client.skills, client.background, client.special_instructions,
-      client.q_difficult_situation, client.q_proudest_moment, client.q_colleagues_say, client.q_skills_equipment,
-    ].filter(Boolean).join('\n')
-    const ticked = confirmed
-      ? [...confirmed.essential, ...confirmed.desirable].filter(x => x.ticked).map(x => `${x.text} ${x.example ?? ''}`).join('\n')
-      : ''
     const filterCtx = {
       children: detectJobContext(jobData).children,
-      allowedText: `${profileText}\n${ticked}\n${options.instructions ?? ''}`,
+      allowedText,
       qualifications: (client.qualifications ?? '').split(/[\n,;]/).map(q => q.trim()).filter(Boolean),
     }
     statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, filterCtx)

@@ -23,6 +23,7 @@ CRITERIA
 - Desirable criteria use D1, D2, D3...
 - Use the exact wording provided.
 - Each may be tagged [CONFIRMED] or [NOT CONFIRMED] by the candidate, and may carry the candidate's own example.
+- A CONFIRMED DUTIES list may follow: the duties of the role that the candidate says they have done.
 
 METHOD
 - Assessment method for each criterion, taken from the person specification.
@@ -555,6 +556,8 @@ When the criteria carry tags, the candidate has ticked the ones they meet themse
 [NOT CONFIRMED]: the candidate did not tick it. Never claim it, imply it or write a scenario for it. If it is a qualification, certificate, course or skill, you may add one short plain sentence saying the candidate is willing to work towards it or learn it (one sentence may cover several). If it is an experience or a behaviour, say nothing about it.
 
 Do not list or mention unconfirmed criteria in the notes as failures. A shorter statement that claims only what the candidate confirmed is correct: do not pad.
+
+CONFIRMED DUTIES: these are duties the candidate has done. Use them, in your own words, as the source for the tools, equipment, procedures and measurements you name, wherever they evidence a criterion. Never claim a duty that is not in the list, and never copy a duty word for word. If no duty list is given, use the ordinary duties of the job at that band.
 
 If no criterion carries a tag, treat every criterion as CONFIRMED.
 

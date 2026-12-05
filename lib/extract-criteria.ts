@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/messages'
-import { ConfirmedCriteria, ConfirmedCriterion } from './types'
+import { ConfirmedCriteria, ConfirmedCriterion, ConfirmedDuty } from './types'
 
 export interface ExtractedCriteria {
   essential: string[]
@@ -10,17 +10,19 @@ export interface ExtractedCriteria {
   jobSummary: string
   jobTitle: string
   organisation: string
+  duties: string[]
 }
 
 const EXTRACT_SYSTEM = `You are an NHS job application analyst. Read the whole job posting; the person specification is often at the END.
 Return ONLY valid JSON, no markdown, in this shape:
-{"essential":[{"text":"...","method":"A"}],"desirable":[{"text":"...","method":"A"}],"trustValues":["..."],"jobSummary":"...","jobTitle":"...","organisation":"..."}
+{"essential":[{"text":"...","method":"A"}],"desirable":[{"text":"...","method":"A"}],"trustValues":["..."],"jobSummary":"...","jobTitle":"...","organisation":"...","duties":["..."]}
 Rules:
 - "essential" and "desirable": EVERY person specification criterion from every section (Qualifications, Experience, Knowledge, Skills, Aptitudes, Values, Other requirements). One criterion per item, in the order they appear, using the advert's exact wording. Split a bullet only when it clearly lists separate requirements. Do not include job duties.
 - "method": how the advert says the criterion is assessed: A (application form), I (interview), T (test), C (certificate or document check), or a combination such as "A/I". If the advert does not say, use "C" for a bare qualification, professional registration, DBS, driving licence or right-to-work requirement, and "A" for everything else.
 - "trustValues": the organisation's own stated values exactly as written in the advert (for example "Kind", "Respectful", "Teamwork"). Empty array if the advert does not state them.
 - "jobSummary": one or two plain sentences on the role, the service and the band.
-- "jobTitle" and "organisation": the advertised job title and the employing organisation exactly as written in the advert, or "" if not stated.`
+- "jobTitle" and "organisation": the advertised job title and the employing organisation exactly as written in the advert, or "" if not stated.
+- "duties": the main duties and responsibilities of the post taken from the job description or main duties section (NOT the person specification). One duty per item, short, in the advert's own wording, in the order given, at most 25. Empty array if the advert lists none.`
 
 function parseExtract(msg: Anthropic.Message | null): ExtractedCriteria | null {
   if (!msg) return null
@@ -55,6 +57,9 @@ function parseExtract(msg: Anthropic.Message | null): ExtractedCriteria | null {
       jobSummary: typeof parsed.jobSummary === 'string' ? parsed.jobSummary : '',
       jobTitle: typeof parsed.jobTitle === 'string' ? parsed.jobTitle.trim() : '',
       organisation: typeof parsed.organisation === 'string' ? parsed.organisation.trim() : '',
+      duties: Array.isArray(parsed.duties)
+        ? parsed.duties.filter((d: unknown): d is string => typeof d === 'string' && d.trim().length > 3).map((d: string) => d.trim().slice(0, 300)).slice(0, 25)
+        : [],
     }
   } catch { return null }
 }
@@ -83,7 +88,7 @@ export async function extractCriteria(
     console.warn(`V3_EXTRACT fast extraction failed (stop_reason=${fast?.stop_reason ?? 'no-response'}), retrying on ${strongModel}`)
     result = parseExtract(await run(strongModel))
   }
-  const out = result ?? { essential: [], desirable: [], methods: {}, trustValues: [], jobSummary: '', jobTitle: '', organisation: '' }
+  const out = result ?? { essential: [], desirable: [], methods: {}, trustValues: [], jobSummary: '', jobTitle: '', organisation: '', duties: [] }
   console.log(`V3_EXTRACT essential=${out.essential.length} desirable=${out.desirable.length} trustValues=${out.trustValues.length}`)
   return out
 }
@@ -110,9 +115,17 @@ export function normaliseConfirmed(raw: unknown): ConfirmedCriteria | null {
   const essential = list(r.essential)
   const desirable = list(r.desirable)
   if (essential.length + desirable.length === 0) return null
+  const duties: ConfirmedDuty[] = Array.isArray(r.duties)
+    ? r.duties.slice(0, 40).flatMap((d): ConfirmedDuty[] => {
+        if (!d || typeof d !== 'object') return []
+        const t = text((d as Record<string, unknown>).text, 300)
+        return t ? [{ text: t, done: (d as Record<string, unknown>).done === true }] : []
+      })
+    : []
   return {
     essential,
     desirable,
+    duties,
     trustValues: Array.isArray(r.trustValues) ? r.trustValues.map(v => text(v, 80)).filter(Boolean).slice(0, 8) : [],
     jobSummary: text(r.jobSummary, 600),
     jobTitle: text(r.jobTitle, 200),
