@@ -15,6 +15,7 @@ const keyOf = (g: Group, i: number) => `${g}:${i}`
 export function CriteriaChecklist({
   data,
   admin = false,
+  name,
   disabled = false,
   draft,
   onBack,
@@ -22,6 +23,8 @@ export function CriteriaChecklist({
 }: {
   data: CriteriaChecklistData
   admin?: boolean
+  // Candidate's full name, used only for the words on this screen. It is never sent anywhere.
+  name?: string | null
   disabled?: boolean
   draft?: ChecklistDraft | null
   onBack: (draft: ChecklistDraft) => void
@@ -78,7 +81,9 @@ export function CriteriaChecklist({
     })
   }
 
-  const who = admin ? 'the candidate meets' : 'you meet'
+  const first = (name ?? '').trim().split(/\s+/)[0] || ''
+  const subject = first || 'the candidate'
+  const possessive = first ? `${first}'s` : 'their'
   const renderGroup = (title: string, group: Group, items: CriteriaChecklistData['essential']) => {
     if (items.length === 0) return null
     return (
@@ -110,7 +115,7 @@ export function CriteriaChecklist({
                         disabled={disabled}
                         rows={2}
                         maxLength={900}
-                        placeholder="One real example, in your own words (optional)"
+                        placeholder={admin ? `One real example, in ${possessive} own words (optional)` : 'One real example, in your own words (optional)'}
                         aria-label={`Example for: ${c.text}`}
                         className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-200 resize-y"
                       />
@@ -137,11 +142,20 @@ export function CriteriaChecklist({
   return (
     <div className="max-w-2xl mx-auto w-full px-4 sm:px-6 py-6 pb-28">
       <div className="bg-white rounded-xl border border-gray-200 p-5 sm:p-6">
-        <h2 className="text-lg font-bold text-gray-900">Tick what {admin ? 'the candidate meets' : 'applies to you'}</h2>
-        <p className="text-sm text-gray-600 mt-1 leading-relaxed">
-          Tick every requirement {who}. The statement will only say {admin ? 'the candidate meets' : 'you meet'} the ones ticked.
-          For any ticked requirement you can add one real example in {admin ? 'their' : 'your'} own words. Requirements already found in {admin ? 'the' : 'your'} profile are ticked for you: check them and change any that are wrong.
-        </p>
+        <h2 className="text-lg font-bold text-gray-900">
+          {admin ? `Tick what ${subject} meets` : first ? `Tick what applies to you, ${first}` : 'Tick what applies to you'}
+        </h2>
+        {admin ? (
+          <p className="text-sm text-gray-600 mt-1 leading-relaxed">
+            Tick every requirement {subject} meets. The statement will only say {subject} meets the ones ticked.
+            For any ticked requirement you can add one real example in {possessive} own words. Requirements already found in {possessive} profile are ticked for you: check them and change any that are wrong.
+          </p>
+        ) : (
+          <p className="text-sm text-gray-600 mt-1 leading-relaxed">
+            Tick every requirement you meet. The statement will only say you meet the ones ticked.
+            For any ticked requirement you can add one real example in your own words. Requirements already found in your profile are ticked for you: check them and change any that are wrong.
+          </p>
+        )}
 
         <div className="flex items-center justify-between gap-3 mt-4 mb-4 pb-3 border-b border-gray-100">
           <label className="flex items-center gap-3 cursor-pointer min-h-[44px]">

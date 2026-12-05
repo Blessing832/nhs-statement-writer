@@ -543,7 +543,7 @@ function AdminGenerateInner() {
 
       {/* ─── TICK WHAT APPLIES ─── */}
       {selectedClient && !result && stage === 'checklist' && criteriaData && (
-        <CriteriaChecklist admin data={criteriaData} draft={checklistDraft} disabled={loading} onBack={(d) => { setChecklistDraft(d); setStage('form') }} onSubmit={handleChecklistSubmit} />
+        <CriteriaChecklist admin name={selectedClient.full_name} data={criteriaData} draft={checklistDraft} disabled={loading} onBack={(d) => { setChecklistDraft(d); setStage('form') }} onSubmit={handleChecklistSubmit} />
       )}
 
       {/* ─── GENERATE FORM ─── */}

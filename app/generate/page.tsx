@@ -1001,7 +1001,7 @@ function GeneratePage() {
       {/* Single-page form */}
       {view === 'generator' && !result && stage === 'checklist' && criteriaData && (
         <div className="flex-1 overflow-y-auto">
-          <CriteriaChecklist data={criteriaData} draft={checklistDraft} disabled={loading} onBack={(d) => { setChecklistDraft(d); setStage('form') }} onSubmit={handleChecklistSubmit} />
+          <CriteriaChecklist data={criteriaData} name={clientName} draft={checklistDraft} disabled={loading} onBack={(d) => { setChecklistDraft(d); setStage('form') }} onSubmit={handleChecklistSubmit} />
         </div>
       )}
 
