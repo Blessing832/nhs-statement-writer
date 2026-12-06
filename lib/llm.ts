@@ -119,7 +119,7 @@ async function mistralCreate(params: Params, options?: { timeout?: number }): Pr
       const why = (json?.choices?.[0]?.finish_reason as string | undefined) ?? 'none'
       const peek = JSON.stringify(json?.choices?.[0] ?? json ?? {}).slice(0, 300)
       console.error(`MISTRAL_EMPTY model=${json?.model} finish=${why} body=${peek}`)
-      throw new Anthropic.APIError(502, { type: 'api_error', message: 'empty reply' }, `Mistral sent back a blank reply (model ${json?.model ?? 'unknown'}, finish reason: ${why}). Details: ${peek}`, undefined)
+      throw new Anthropic.APIError(502, { type: 'api_error', message: `Mistral sent back a blank reply (model ${json?.model ?? 'unknown'}, finish reason: ${why}). Details: ${peek}` }, `Mistral sent back a blank reply (model ${json?.model ?? 'unknown'}, finish reason: ${why}). Details: ${peek}`, undefined)
     }
     return msg
   } catch (err) {

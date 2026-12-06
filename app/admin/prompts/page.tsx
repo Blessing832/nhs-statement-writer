@@ -715,6 +715,8 @@ function LivePromptsPanel({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState<string | null>(null)
+  const [check, setCheck] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
 
   useEffect(() => {
     fetch('/api/admin/live-prompts', { headers: { 'x-admin-token': token } })
@@ -727,6 +729,14 @@ function LivePromptsPanel({ token }: { token: string }) {
   if (!data) return <p className="text-sm text-gray-500">Loading live prompts…</p>
 
   const groups = Array.from(new Set(data.sections.map((x) => x.group)))
+  const runCheck = async () => {
+    setChecking(true); setCheck(null)
+    try {
+      const r = await fetch('/api/admin/mistral-check', { method: 'POST', headers: { 'x-admin-token': token } })
+      setCheck(JSON.stringify(await r.json(), null, 2))
+    } catch (e) { setCheck(e instanceof Error ? e.message : 'Check failed') }
+    setChecking(false)
+  }
   const copy = async (x: LiveSection) => {
     try { await navigator.clipboard.writeText(x.text); setCopied(x.id); setTimeout(() => setCopied(null), 1500) } catch { /* ignore */ }
   }
@@ -739,6 +749,16 @@ function LivePromptsPanel({ token }: { token: string }) {
           This page is read straight from the running code, so every prompt change shows here after the next deploy. Read only: to change a prompt, change it in the code.
           Running version: <span className="font-mono">{data.version.commit}</span>{data.version.message ? ` (${data.version.message})` : ''}.
         </p>
+      </div>
+      <div className="rounded-lg border border-gray-200 bg-white px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium text-gray-900">Test the Mistral connection</p>
+            <p className="text-xs text-gray-500">Sends four small requests to Mistral and shows exactly what it answers. Uses a few pence at most.</p>
+          </div>
+          <button onClick={runCheck} disabled={checking} className="shrink-0 px-3 py-1.5 text-sm rounded-md text-white cursor-pointer disabled:opacity-60" style={{ background: '#0B4F6C' }}>{checking ? 'Testing…' : 'Run test'}</button>
+        </div>
+        {check && <pre className="mt-3 text-xs font-mono text-gray-800 whitespace-pre-wrap max-h-80 overflow-y-auto">{check}</pre>}
       </div>
       {groups.map((g) => (
         <div key={g} className="space-y-3">
