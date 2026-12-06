@@ -19,6 +19,7 @@ export interface Client {
   q_colleagues_say: string
   q_proudest_moment: string
   q_skills_equipment: string
+  evidence_text?: string
 }
 
 export interface Statement {

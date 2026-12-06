@@ -5,6 +5,15 @@ export const SHARED_ACCURACY_RULES = `CLINICAL ACCURACY
 - Check every clinical tool, scale or procedure matches the patient group in the job (adults, children, maternity, mental health). The PATIENT GROUP line in the input says which applies.
 - Never claim a qualification, registration, licence, certificate or named training course the candidate has not listed. If a desirable one is missing, say in one short sentence that the candidate is willing to work towards it. Skills and clinical competencies are affirmed with an example suited to the job.
 
+EVIDENCE DOCUMENTS
+- Always check CANDIDATE for an EVIDENCE section. It holds the text of documents uploaded for this candidate, such as band evidence, certificates and registration. When it is there, use it.
+- Take facts from it: the AfC band and job title held, employers and dates, qualifications and grades, registration status, named training courses and their dates. Where it is more exact than the work history, use its figures, grades and dates.
+- Do not use it to change the PREVIOUS JOB TITLE and SPECIALITY set in ROLE MATCH. Those stay exactly as given.
+- Never write "the evidence says" or mention a document, upload, certificate file or payslip. State the fact plainly as the candidate's own.
+- Leave out personal identifiers: registration PINs, reference numbers, addresses, dates of birth.
+- If EVIDENCE contradicts the work history, trust EVIDENCE for dates, band and qualifications, and keep every story where it is.
+- If there is no EVIDENCE section, write from the other CANDIDATE details as before.
+
 CONSISTENCY
 - If a story is reused across the statement and the question answers, keep the same details, setting, people and outcome every time.
 - Keep each example tied to the correct employer. Never move a story from one job to another.

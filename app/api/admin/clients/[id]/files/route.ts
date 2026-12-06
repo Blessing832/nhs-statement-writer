@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
 import { supabaseAdmin } from '@/lib/supabase'
 import { verifyAdminToken } from '@/lib/auth'
+import { extractFileText } from '@/lib/file-text'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -26,11 +27,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!verifyAdminToken(req)) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
   const { id } = await params
 
-  const { data, error } = await supabaseAdmin
+  let { data, error } = await supabaseAdmin
     .from('candidate_files')
-    .select('id, category, file_name, storage_path, mime_type, size_bytes, created_at')
+    .select('id, category, file_name, storage_path, mime_type, size_bytes, created_at, extracted_text')
     .eq('client_id', id)
     .order('created_at', { ascending: false })
+  if (error && /extracted_text/i.test(error.message)) {
+    ;({ data, error } = (await supabaseAdmin
+      .from('candidate_files')
+      .select('id, category, file_name, storage_path, mime_type, size_bytes, created_at')
+      .eq('client_id', id)
+      .order('created_at', { ascending: false })) as unknown as typeof data extends infer T ? { data: T; error: typeof error } : never)
+  }
   if (error) {
     const missing = /relation|does not exist|schema cache/i.test(error.message)
     return NextResponse.json({ error: missing ? MISSING_TABLE : error.message }, { status: missing ? 409 : 500 })
@@ -38,9 +46,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const files = await Promise.all((data ?? []).map(async (f) => {
     const { data: signed } = await supabaseAdmin.storage.from(BUCKET).createSignedUrl(f.storage_path, 60 * 30, { download: f.file_name })
-    const { storage_path: _p, ...rest } = f
+    const { storage_path: _p, extracted_text: text, ...rest } = f as typeof f & { extracted_text?: string | null }
     void _p
-    return { ...rest, url: signed?.signedUrl ?? null }
+    return { ...rest, url: signed?.signedUrl ?? null, used: !!text && text.trim().length > 0 }
   }))
   return NextResponse.json({ files, categories: FILE_CATEGORIES })
 }
@@ -63,23 +71,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   await ensureBucket()
   const name = safeName(file.name)
   const storagePath = `${id}/${crypto.randomUUID()}-${name}`
-  const { error: upErr } = await supabaseAdmin.storage.from(BUCKET).upload(storagePath, Buffer.from(await file.arrayBuffer()), {
+  const buffer = Buffer.from(await file.arrayBuffer())
+  const extracted = await extractFileText(buffer, name)
+  const { error: upErr } = await supabaseAdmin.storage.from(BUCKET).upload(storagePath, buffer, {
     contentType: file.type || 'application/octet-stream',
     upsert: false,
   })
   if (upErr) return NextResponse.json({ error: `Upload failed: ${upErr.message}` }, { status: 500 })
 
-  const { data, error } = await supabaseAdmin
-    .from('candidate_files')
-    .insert({ client_id: id, category, file_name: name, storage_path: storagePath, mime_type: file.type || null, size_bytes: file.size })
-    .select('id')
-    .single()
+  const row = { client_id: id, category, file_name: name, storage_path: storagePath, mime_type: file.type || null, size_bytes: file.size }
+  let { data, error } = await supabaseAdmin.from('candidate_files').insert({ ...row, extracted_text: extracted || null }).select('id').single()
+  if (error && /extracted_text/i.test(error.message)) {
+    // The extra column has not been added yet: keep the file, the writer just cannot read it until the SQL is run.
+    ;({ data, error } = await supabaseAdmin.from('candidate_files').insert(row).select('id').single())
+  }
   if (error) {
     await supabaseAdmin.storage.from(BUCKET).remove([storagePath])
     const missing = /relation|does not exist|schema cache/i.test(error.message)
     return NextResponse.json({ error: missing ? MISSING_TABLE : error.message }, { status: missing ? 409 : 500 })
   }
-  return NextResponse.json({ ok: true, id: data.id })
+  return NextResponse.json({ ok: true, id: data?.id, readable: extracted.length > 0 })
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

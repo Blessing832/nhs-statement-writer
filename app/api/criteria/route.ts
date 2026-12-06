@@ -5,6 +5,7 @@ import { extractCriteria } from '@/lib/extract-criteria'
 import { verifyCriteriaV3 } from '@/lib/verify-criteria'
 import { CriteriaChecklistData } from '@/lib/types'
 import { createLLM, parseProvider, mistralConfigured, selectProvider } from '@/lib/llm'
+import { loadEvidenceText } from '@/lib/candidate-evidence'
 
 export const maxDuration = 120
 
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
     .eq('is_active', true)
     .single()
   if (!client) return NextResponse.json({ error: 'Invalid or inactive client code' }, { status: 401 })
+  client.evidence_text = await loadEvidenceText(client.id, client.full_name)
 
   const chosenProvider = parseProvider(aiProvider)
   if (chosenProvider === 'mistral' && !mistralConfigured()) {

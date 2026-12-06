@@ -11,6 +11,7 @@ import { stripLeadingCommentary, cleanPunctuation } from '@/lib/sanitize-stateme
 import { publicAnalysis } from '@/lib/public-analysis'
 import { parseProvider, mistralConfigured, selectProvider } from '@/lib/llm'
 import { normaliseConfirmed } from '@/lib/extract-criteria'
+import { loadEvidenceText } from '@/lib/candidate-evidence'
 
 // ── Banned-word replacement map — cached in-process for 5 minutes ─────────────
 let bwCache: { map: Map<string, string>; expiresAt: number } | null = null
@@ -113,6 +114,9 @@ export async function POST(req: NextRequest) {
   if (clientError || !client) {
     return NextResponse.json({ error: 'Invalid or inactive client code' }, { status: 401 })
   }
+
+  // Documents uploaded on the candidate's profile (band evidence, certificates). Names are removed.
+  client.evidence_text = await loadEvidenceText(client.id, client.full_name)
 
   const now = new Date()
   const subEnd = new Date(client.subscription_end)

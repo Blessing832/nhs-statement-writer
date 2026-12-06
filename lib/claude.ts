@@ -308,6 +308,7 @@ export function buildV3UserPrompt(
     `Background: ${client.background || ''}`,
   ]
   if (client.special_instructions) candidateLines.push(client.special_instructions)
+  if (client.evidence_text) candidateLines.push(`\n=== EVIDENCE (documents uploaded for this candidate) ===\n${client.evidence_text}`)
   if (options.specificQuestions && options.applicationMode === 'statement-questions') {
     candidateLines.push(`\nApplication Questions:\n${options.specificQuestions}`)
   }
@@ -744,6 +745,7 @@ function candidateBlockForQuestions(client: Client): string {
     `Skills: ${client.skills || ''}`,
     `Background: ${client.background || ''}`,
     client.special_instructions || '',
+    client.evidence_text ? `EVIDENCE (documents uploaded for this candidate):\n${client.evidence_text}` : '',
     `Difficult situation: ${client.q_difficult_situation || '(not provided)'}`,
     `Proudest moment: ${client.q_proudest_moment || '(not provided)'}`,
     `What colleagues say: ${client.q_colleagues_say || '(not provided)'}`,

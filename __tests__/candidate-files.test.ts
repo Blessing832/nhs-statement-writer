@@ -45,3 +45,24 @@ describe('candidate files upload', () => {
     expect(uploads[0].split('/').length).toBe(2)
   })
 })
+
+import { redactEvidence } from '../lib/candidate-evidence'
+import { buildV3UserPrompt } from '../lib/claude'
+import { getEnglandWalesV3Prompt } from '../lib/prompts/england-wales-v3'
+import type { Client, ScrapeResult } from '../lib/types'
+
+describe('evidence documents reach the writer', () => {
+  it('removes the name, contact details and ID numbers', () => {
+    const out = redactEvidence('Ada Okafor, Band 5. PIN 25KO210O. ada@mail.com 07700 900123 NI AB 12 34 56 C. Registered nurse.', 'Ada Okafor')
+    expect(out).not.toMatch(/Ada|Okafor|25KO210O|@|07700|AB 12/)
+    expect(out).toContain('Band 5')
+  })
+  it('adds an EVIDENCE block to the request and tells the writer to use it', () => {
+    const client = { work_history: 'w', qualifications: 'q', skills: 's', background: 'b', special_instructions: '', evidence_text: '[Band evidence]\nBand 3 Healthcare Assistant since 2022' } as unknown as Client
+    const job = { jobTitle: 'HCA', organisation: 'Trust', rawText: 'text', jobDescription: '', personSpec: '' } as ScrapeResult
+    const prompt = buildV3UserPrompt(client, job, ['e1'], [], {}, undefined)
+    expect(prompt).toContain('=== EVIDENCE')
+    expect(prompt).toContain('Band 3 Healthcare Assistant since 2022')
+    expect(getEnglandWalesV3Prompt()).toContain('EVIDENCE DOCUMENTS')
+  })
+})

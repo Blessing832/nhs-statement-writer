@@ -17,3 +17,6 @@ create index if not exists candidate_files_client_idx on candidate_files(client_
 
 -- Only the server (service role) reads or writes this table.
 alter table candidate_files enable row level security;
+
+-- Added later: the readable text of each document, so the writer can use it.
+alter table candidate_files add column if not exists extracted_text text;
