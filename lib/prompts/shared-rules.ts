@@ -14,6 +14,11 @@ VOICE: HUMAN AND SLIGHTLY FORMAL
 - No dashes used as punctuation, no emojis, no bold, no headings inside the statement except those the style asks for.
 - Read each paragraph once as the candidate would say it aloud. If it sounds like a brochure or a template, rewrite it plainly.
 
+SCENARIOS AND LENGTH
+- Use the full word allowance (about 1,350 of the 1,400) for every statement, however few criteria are confirmed. Fewer criteria means fuller scenarios, never a shorter statement.
+- Every scenario is a complete STAR example with context. Open with the setting (the ward, unit or service and the shift or time of day), say who was involved, then the situation, what was needed, the actions in order with measurements and tools, and the result for the patient or the team.
+- Where the candidate has no matching story, build a realistic scenario from their real role, workplace and duties at that band. Keep it plausible and keep it tied to the right employer.
+
 EVIDENCE DOCUMENTS
 - Always check CANDIDATE for an EVIDENCE section. It holds the text of documents uploaded for this candidate, such as band evidence, certificates and registration. When it is there, use it.
 - Take facts from it: the AfC band and job title held, employers and dates, qualifications and grades, registration status, named training courses and their dates. Where it is more exact than the work history, use its figures, grades and dates.

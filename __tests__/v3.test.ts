@@ -515,7 +515,7 @@ describe('criteria checklist: what the writer is told', () => {
     expect(text).toContain('E3. Honest and trustworthy [METHOD: A] [CONFIRMED]')
   })
 
-  it('does not list an unticked qualification as a line to state, and shortens the target', () => {
+  it('does not list an unticked qualification as a line to state, and keeps the full target', () => {
     const text = buildV3UserPrompt(client, job, essential, [], { style: '1' }, undefined, {
       methods: { 'Level 3 Diploma in Health and Social Care': 'C' },
       confirmation: {
@@ -526,8 +526,8 @@ describe('criteria checklist: what the writer is told', () => {
     })
     const factual = text.split('=== SHORT FACTUAL CRITERIA ===')[1]?.split('===')[0] ?? ''
     expect(factual).not.toContain('Level 3 Diploma')
-    expect(text).toMatch(/TOTAL TARGET: 1,0\d\d words/)
-    expect(text).toContain('Do not invent')
+    expect(text).toContain('TOTAL TARGET: 1,350 words')
+    expect(text).toContain('Do not claim anything')
   })
 
   it('writes as before when nothing has been ticked or untagged', () => {

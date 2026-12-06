@@ -95,6 +95,7 @@ export function expandUser(p: { words: number; target: number; allowedText: stri
 How to lengthen it:
 - Deepen the examples that are already there. For each one add what the candidate saw or measured (with units), the tool or equipment used, the steps in the order they happened, who they told or worked with, and what happened afterwards.
 - Where a criterion has only one short sentence, give it a short example from the details under ALLOWED.
+- Every example is a complete STAR scenario with context: the setting (ward, unit or service, the shift or time of day), who was involved, the situation, what was needed, the actions in order, and the result. Add the context where it is missing.
 - Use only facts, workplaces, duties and qualifications found under ALLOWED. Do not add any qualification, registration, course, procedure that needs sign-off, or employer that is not there. Do not invent names.
 - Keep every heading, every exact person specification phrase, the job titles as written, the previous workplace title, and the closing line "Thank you."
 - Keep the same first person, plain British English, slightly formal voice. No dashes, no bold, no lists of three qualities, no lessons-learned summary lines.

@@ -78,7 +78,8 @@ describe('longer statements and 400 word answers for many points', () => {
   it('aims for most of the 1,400 word allowance', () => {
     expect(targetWordsFor(null)).toBe(1350)
     expect(targetWordsFor(14)).toBe(1350)
-    expect(targetWordsFor(2)).toBe(1000)
+    expect(targetWordsFor(2)).toBe(1350)
+    expect(getEnglandWalesV3Prompt()).toContain('SCENARIOS AND LENGTH')
     expect(getLivePrompts().sections.some(s => s.id === 'expand')).toBe(true)
   })
   it('tells the writer the minimum length in the request', () => {

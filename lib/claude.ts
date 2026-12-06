@@ -199,9 +199,11 @@ export function detectJobContext(job: { jobTitle?: string; organisation?: string
   }
 }
 
-// How long the statement should be. The form allows 1,400 words; use most of them so each example has room.
+// How long the statement should be. The form allows 1,400 words and every statement uses most of them,
+// however few criteria were ticked: fewer criteria means fuller scenarios, not a shorter statement.
 export function targetWordsFor(confirmedCount: number | null): number {
-  return confirmedCount === null ? 1350 : Math.min(1350, Math.max(1000, 650 + confirmedCount * 55))
+  void confirmedCount
+  return 1350
 }
 
 export function buildV3UserPrompt(
@@ -359,7 +361,9 @@ export function buildV3UserPrompt(
   budgetLines.push('Closing: 60 words')
   budgetLines.push(`TOTAL TARGET: ${targetWords.toLocaleString('en-GB')} words (hard limit 1,400)`)
   budgetLines.push(`MINIMUM: ${Math.round(targetWords * 0.9).toLocaleString('en-GB')} words. A shorter statement is rejected. Give every confirmed criterion its own full example (the situation, the measurements, the tool, the steps in order, who was told, the outcome) instead of a single line.`)
-  if (confirmation) budgetLines.push('Do not invent. Build the examples only from what the confirmed criteria and the candidate\'s details support.')
+  budgetLines.push('When few criteria are confirmed, use the spare words to build fuller scenarios for them. Do not shorten the statement.')
+  budgetLines.push('Every scenario is a complete STAR example with its context: the setting (ward, unit or service, the time of day or shift), who was involved, what the situation was, what was needed (the task), the actions in order with the measurements and tools, and the result. A scenario with no context is not accepted.')
+  if (confirmation) budgetLines.push('Do not claim anything the confirmed criteria and the candidate\'s details do not support. A scenario may be built to fit the job where the candidate has no matching story, within what a person at that band would really do.')
 
   return [
     criteriaBlock,
