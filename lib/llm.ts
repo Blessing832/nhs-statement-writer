@@ -68,7 +68,7 @@ export function toMistralRequest(params: Params): Record<string, unknown> {
     model: mistralModelFor(params.model),
     messages,
     // Reasoning models spend part of this limit on hidden thinking, so give them room.
-    max_tokens: Math.min(16000, params.max_tokens * 3),
+    max_tokens: Math.min(24000, params.max_tokens * 4),
   }
   const effort = mistralReasoningFor(String(body.model))
   if (effort) body.reasoning_effort = effort
@@ -119,11 +119,13 @@ async function mistralCreate(params: Params, options?: { timeout?: number }): Pr
       signal: controller.signal,
     })
     const reqBody = toMistralRequest(params)
+    let reqBodyUsed: Record<string, unknown> = reqBody
     let res = await send(reqBody)
     if ((res.status === 400 || res.status === 422) && 'reasoning_effort' in reqBody) {
       // This model does not take the reasoning setting: ask again without it.
       const { reasoning_effort: _unused, ...plain } = reqBody
       void _unused
+      reqBodyUsed = plain
       res = await send(plain)
     }
     if (!res.ok) {
@@ -139,6 +141,26 @@ async function mistralCreate(params: Params, options?: { timeout?: number }): Pr
       const peek = JSON.stringify(json?.choices?.[0] ?? json ?? {}).slice(0, 300)
       console.error(`MISTRAL_EMPTY model=${json?.model} finish=${why} body=${peek}`)
       throw new Anthropic.APIError(502, { type: 'api_error', message: `Mistral sent back a blank reply (model ${json?.model ?? 'unknown'}, finish reason: ${why}). Details: ${peek}` }, `Mistral sent back a blank reply (model ${json?.model ?? 'unknown'}, finish reason: ${why}). Details: ${peek}`, undefined)
+    }
+    // If Mistral ran out of room mid-sentence, ask it to carry on from exactly where it stopped.
+    let text = first.text
+    let last = msg
+    const sentBody = reqBodyUsed
+    for (let i = 0; i < 3 && last.stop_reason === 'max_tokens'; i++) {
+      console.warn(`MISTRAL_CONTINUE round=${i + 1} words=${text.trim().split(/\s+/).length}`)
+      const more = await send({
+        ...sentBody,
+        messages: [...(sentBody.messages as unknown[]), { role: 'assistant', content: text, prefix: true }],
+      })
+      if (!more.ok) break
+      last = fromMistralResponse(await more.json())
+      const piece = last.content[0]?.type === 'text' ? last.content[0].text : ''
+      if (!piece.trim()) break
+      text += piece
+    }
+    if (text !== first.text) {
+      msg.content = [{ type: 'text', text, citations: null } as unknown as Anthropic.TextBlock]
+      msg.stop_reason = last.stop_reason
     }
     return msg
   } catch (err) {

@@ -35,6 +35,6 @@ describe('Mistral reasoning replies', () => {
   })
   it('gives the model room beyond the Claude token limit', () => {
     const body = toMistralRequest({ model: 'claude-sonnet-4-6', max_tokens: 4096, messages: [{ role: 'user', content: 'hi' }] })
-    expect(body.max_tokens).toBe(12288)
+    expect(body.max_tokens).toBe(16384)
   })
 })
