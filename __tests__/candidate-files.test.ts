@@ -20,10 +20,9 @@ jest.mock('../lib/supabase', () => {
 import { POST, GET } from '../app/api/admin/clients/[id]/files/route'
 
 const ctx = { params: Promise.resolve({ id: 'c1' }) }
-const post = (file: File | null, token = 'ok', category = 'Band evidence') => {
+const post = (file: File | null, token = 'ok') => {
   const fd = new FormData()
   if (file) fd.append('file', file)
-  fd.append('category', category)
   return POST(new NextRequest('http://t/api', { method: 'POST', body: fd, headers: { 'x-admin-token': token } }), ctx)
 }
 
@@ -36,7 +35,6 @@ describe('candidate files upload', () => {
     expect((await post(null)).status).toBe(400)
     expect((await post(new File(['x'], 'run.exe'))).status).toBe(400)
     expect((await post(new File([new Uint8Array(11 * 1024 * 1024)], 'big.pdf'))).status).toBe(400)
-    expect((await post(new File(['x'], 'a.pdf'), 'ok', 'Nonsense')).status).toBe(400)
   })
   it('stores a good file under the candidate folder with a safe name', async () => {
     const res = await post(new File(['hello'], '../Band 5 proof.pdf'))

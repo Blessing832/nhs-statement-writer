@@ -21,22 +21,22 @@ export function redactEvidence(text: string, fullName?: string): string {
     .trim()
 }
 
-// The text of the documents on the candidate's profile (band evidence, certificates...), ready to add to
+// The text of the documents on the candidate's profile (the candidate's evidence file), ready to add to
 // the writer's request. File names are never included, and the candidate's name is replaced.
 export async function loadEvidenceText(clientId: string, fullName?: string): Promise<string> {
   try {
     const { data, error } = await supabaseAdmin
       .from('candidate_files')
-      .select('category, extracted_text')
+      .select('extracted_text')
       .eq('client_id', clientId)
       .order('created_at', { ascending: true })
     if (error || !data) return ''
     const parts: string[] = []
     let total = 0
-    for (const f of data as Array<{ category: string; extracted_text: string | null }>) {
+    for (const f of data as Array<{ extracted_text: string | null }>) {
       const body = redactEvidence((f.extracted_text || '').slice(0, MAX_EVIDENCE_CHARS), fullName)
       if (!body) continue
-      const piece = `[${f.category}]\n${body}`
+      const piece = body
       if (total + piece.length > TOTAL_CAP) break
       parts.push(piece)
       total += piece.length
