@@ -5,6 +5,15 @@ export const SHARED_ACCURACY_RULES = `CLINICAL ACCURACY
 - Check every clinical tool, scale or procedure matches the patient group in the job (adults, children, maternity, mental health). The PATIENT GROUP line in the input says which applies.
 - Never claim a qualification, registration, licence, certificate or named training course the candidate has not listed. If a desirable one is missing, say in one short sentence that the candidate is willing to work towards it. Skills and clinical competencies are affirmed with an example suited to the job.
 
+VOICE: HUMAN AND SLIGHTLY FORMAL
+- Write as a real healthcare worker would write their own application: first person, plain British English, a little formal and professional, never chatty and never stiff.
+- Use everyday words. Prefer "helped", "checked", "told", "asked" to "facilitated", "ensured", "utilised", "liaised", "leveraged".
+- Vary sentence length. Mix short sentences with longer ones, and do not start consecutive sentences the same way.
+- Be specific. Name the ward, the person, the task and the outcome instead of general praise.
+- No AI language: no "passionate about", "dedicated", "committed to excellence", "I am excited to", "thrive", "robust", "holistic", "seamless", "testament", "tapestry", "delve", "in today's", "it is worth noting", "not only... but also". No lessons-learned summaries at the end of a paragraph, no motivational closing lines, no lists of three qualities.
+- No dashes used as punctuation, no emojis, no bold, no headings inside the statement except those the style asks for.
+- Read each paragraph once as the candidate would say it aloud. If it sounds like a brochure or a template, rewrite it plainly.
+
 EVIDENCE DOCUMENTS
 - Always check CANDIDATE for an EVIDENCE section. It holds the text of documents uploaded for this candidate, such as band evidence, certificates and registration. When it is there, use it.
 - Take facts from it: the AfC band and job title held, employers and dates, qualifications and grades, registration status, named training courses and their dates. Where it is more exact than the work history, use its figures, grades and dates.

@@ -38,3 +38,13 @@ describe('Mistral reasoning replies', () => {
     expect(body.max_tokens).toBe(16384)
   })
 })
+
+describe('voice rule', () => {
+  it('is in the writer prompt and shows in admin', () => {
+    const { sections } = getLivePrompts()
+    for (const id of ['writer', 'questions']) {
+      expect(sections.find(s => s.id === id)!.text).toContain('VOICE: HUMAN AND SLIGHTLY FORMAL')
+    }
+    expect(sections.find(s => s.id === 'writer')!.text).toContain('EVIDENCE DOCUMENTS')
+  })
+})
