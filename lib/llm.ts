@@ -48,6 +48,14 @@ function textOf(content: string | Array<{ type: string; text?: string }> | undef
   return content.filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n')
 }
 
+// Mistral Large can only think "low", "medium" or "high"; the small model can switch thinking off.
+// MISTRAL_REASONING_EFFORT overrides both ("off" sends nothing).
+export function mistralReasoningFor(model: string): string | null {
+  const set = process.env.MISTRAL_REASONING_EFFORT
+  if (set) return set === 'off' ? null : set
+  return /small|ministral/i.test(model) ? 'none' : 'low'
+}
+
 export function toMistralRequest(params: Params): Record<string, unknown> {
   const messages: Array<{ role: string; content: string }> = []
   const system = textOf(params.system as string | Array<{ type: string; text?: string }> | undefined)
@@ -62,8 +70,8 @@ export function toMistralRequest(params: Params): Record<string, unknown> {
     // Reasoning models spend part of this limit on hidden thinking, so give them room.
     max_tokens: Math.min(16000, params.max_tokens * 3),
   }
-  const effort = process.env.MISTRAL_REASONING_EFFORT ?? 'none'
-  if (effort && effort !== 'off') body.reasoning_effort = effort
+  const effort = mistralReasoningFor(String(body.model))
+  if (effort) body.reasoning_effort = effort
   if (typeof params.temperature === 'number') body.temperature = Math.min(1.5, Math.max(0, params.temperature))
   return body
 }

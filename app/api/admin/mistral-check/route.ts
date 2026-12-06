@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyAdminToken } from '@/lib/auth'
+import { mistralReasoningFor } from '@/lib/llm'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({
           model, max_tokens: maxTokens, temperature: 0.7,
-          ...(process.env.MISTRAL_REASONING_EFFORT !== 'off' ? { reasoning_effort: process.env.MISTRAL_REASONING_EFFORT ?? 'none' } : {}),
+          ...(mistralReasoningFor(model) ? { reasoning_effort: mistralReasoningFor(model) } : {}),
           messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: user }],
         }),
         signal: AbortSignal.timeout(90000),
