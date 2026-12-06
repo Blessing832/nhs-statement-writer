@@ -111,7 +111,17 @@ async function mistralCreate(params: Params, options?: { timeout?: number }): Pr
       const body = (await res.text()).slice(0, 300)
       throw new Anthropic.APIError(res.status, { type: 'api_error', message: body }, `Mistral error ${res.status}: ${body}`, undefined)
     }
-    return fromMistralResponse(await res.json())
+    const json = await res.json()
+    const msg = fromMistralResponse(json)
+    const first = msg.content[0]
+    if (!first || first.type !== 'text' || !first.text.trim()) {
+      // A blank reply is never useful. Say what Mistral actually sent so the cause is visible.
+      const why = (json?.choices?.[0]?.finish_reason as string | undefined) ?? 'none'
+      const peek = JSON.stringify(json?.choices?.[0] ?? json ?? {}).slice(0, 300)
+      console.error(`MISTRAL_EMPTY model=${json?.model} finish=${why} body=${peek}`)
+      throw new Anthropic.APIError(502, { type: 'api_error', message: 'empty reply' }, `Mistral sent back a blank reply (model ${json?.model ?? 'unknown'}, finish reason: ${why}). Details: ${peek}`, undefined)
+    }
+    return msg
   } catch (err) {
     if (err instanceof Anthropic.APIError) throw err
     if (err instanceof Error && err.name === 'AbortError') {
