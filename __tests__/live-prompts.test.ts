@@ -65,3 +65,24 @@ describe('150 word question answers', () => {
     expect(cutToWordLimit('I helped a patient.', 150)).toBe('I helped a patient.')
   })
 })
+
+import { targetWordsFor } from '../lib/claude'
+import { answerLimitFor } from '../lib/prompt-templates'
+describe('longer statements and 400 word answers for many points', () => {
+  it('limits answers by number of requirements', () => {
+    expect(answerLimitFor(1)).toBe(150)
+    expect(answerLimitFor(3)).toBe(150)
+    expect(answerLimitFor(4)).toBe(400)
+    expect(getEnglandWalesQuestionsPrompt()).toContain('400 words')
+  })
+  it('aims for most of the 1,400 word allowance', () => {
+    expect(targetWordsFor(null)).toBe(1350)
+    expect(targetWordsFor(14)).toBe(1350)
+    expect(targetWordsFor(2)).toBe(1000)
+    expect(getLivePrompts().sections.some(s => s.id === 'expand')).toBe(true)
+  })
+  it('tells the writer the minimum length in the request', () => {
+    const { sections } = getLivePrompts()
+    expect(sections.find(s => s.id === 'request')!.text).toMatch(/MINIMUM: \d[\d,]* words/)
+  })
+})

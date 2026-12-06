@@ -199,6 +199,11 @@ export function detectJobContext(job: { jobTitle?: string; organisation?: string
   }
 }
 
+// How long the statement should be. The form allows 1,400 words; use most of them so each example has room.
+export function targetWordsFor(confirmedCount: number | null): number {
+  return confirmedCount === null ? 1350 : Math.min(1350, Math.max(1000, 650 + confirmedCount * 55))
+}
+
 export function buildV3UserPrompt(
   client: Client,
   jobData: ScrapeResult,
@@ -341,7 +346,7 @@ export function buildV3UserPrompt(
   const useStyle = options.style || '1'
   const confirmedCount = confirmation ? Object.values(confirmation).filter(v => v.ticked).length : null
   // Fewer confirmed criteria means a shorter statement: never pad to reach a length.
-  const targetWords = confirmedCount === null ? 1300 : Math.min(1300, Math.max(800, 450 + confirmedCount * 45))
+  const targetWords = targetWordsFor(confirmedCount)
   const bodyWords = targetWords - 280
   const budgetLines: string[] = ['=== BUDGET ===']
   budgetLines.push('Opening: 115 words (max 130)')
@@ -353,7 +358,8 @@ export function buildV3UserPrompt(
   budgetLines.push('Values Reflection: 55 words')
   budgetLines.push('Closing: 60 words')
   budgetLines.push(`TOTAL TARGET: ${targetWords.toLocaleString('en-GB')} words (hard limit 1,400)`)
-  if (confirmation) budgetLines.push('Do not pad. Write only what the confirmed criteria and the candidate\'s details support.')
+  budgetLines.push(`MINIMUM: ${Math.round(targetWords * 0.9).toLocaleString('en-GB')} words. A shorter statement is rejected. Give every confirmed criterion its own full example (the situation, the measurements, the tool, the steps in order, who was told, the outcome) instead of a single line.`)
+  if (confirmation) budgetLines.push('Do not invent. Build the examples only from what the confirmed criteria and the candidate\'s details support.')
 
   return [
     criteriaBlock,
@@ -383,7 +389,7 @@ export function buildV3UserPrompt(
 }
 
 import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
-import { ANSWER_WORD_LIMIT, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
+import { answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -846,7 +852,7 @@ async function answerQuestionsV3(
     questionBlock,
   ].join('\n')
 
-  const budget = questions.length * ANSWER_WORD_LIMIT
+  const budget = questions.reduce((n, q) => n + answerLimitFor(q.requirements.length), 0)
   const maxTokens = Math.min(7000, Math.round(budget * 1.7) + 600)
 
   const msg = await withRetry(() =>
@@ -880,7 +886,7 @@ async function answerQuestionsV3(
     try {
       const fix = await anthropic.messages.create({
         model,
-        max_tokens: Math.round(ANSWER_WORD_LIMIT * 2) + 400,
+        max_tokens: Math.round(answerLimitFor(q.requirements.length) * 2) + 400,
         temperature: 0.7,
         system: `${getEnglandWalesQuestionsPrompt()}${QUESTION_REPAIR_SUFFIX}`,
         messages: [{
@@ -900,8 +906,8 @@ async function answerQuestionsV3(
     return answer
   }))
 
-  // Hard limit: no answer goes over ANSWER_WORD_LIMIT words (the heading line does not count).
-  const limited = await Promise.all(questions.map((q, i) => enforceAnswerLimit(repaired[i], q.requirements, model)))
+  // Hard limit: 150 words per answer, or 400 when the question has more than 3 requirements (the heading line does not count).
+  const limited = await Promise.all(questions.map((q, i) => enforceAnswerLimit(repaired[i], q.requirements, model, answerLimitFor(q.requirements.length))))
   return limited.join('\n\n')
 }
 
@@ -932,17 +938,17 @@ export function cutToWordLimit(body: string, limit: number): string {
   return kept.join('\n\n') || body.split(/\s+/).slice(0, limit).join(' ')
 }
 
-async function enforceAnswerLimit(answer: string, requirements: string[], model: string): Promise<string> {
+async function enforceAnswerLimit(answer: string, requirements: string[], model: string, limit: number): Promise<string> {
   const [heading, body] = splitHeading(answer)
-  if (answerWords(body) <= ANSWER_WORD_LIMIT) return answer
+  if (answerWords(body) <= limit) return answer
   let shortened = body
   try {
     const msg = await anthropic.messages.create({
       model: /haiku/i.test(model) ? model : 'claude-haiku-4-5-20251001',
-      max_tokens: ANSWER_WORD_LIMIT * 3,
+      max_tokens: limit * 3,
       temperature: 0.4,
       system: QUESTION_SHORTEN_SYSTEM,
-      messages: [{ role: 'user', content: questionShortenUser(ANSWER_WORD_LIMIT, requirements, `${heading}\n${body}`) }],
+      messages: [{ role: 'user', content: questionShortenUser(limit, requirements, `${heading}\n${body}`) }],
     } as MessageCreateParamsNonStreaming, { timeout: 40000 })
     const out = msg.content[0]?.type === 'text' ? tidyAnswers(stripLeadingCommentary(msg.content[0].text.trim()).statement) : ''
     const [, newBody] = splitHeading(out)
@@ -950,7 +956,7 @@ async function enforceAnswerLimit(answer: string, requirements: string[], model:
   } catch (err) {
     console.warn('V3_QUESTIONS_SHORTEN failed (non-fatal):', err instanceof Error ? err.message : err)
   }
-  const final = cutToWordLimit(shortened, ANSWER_WORD_LIMIT)
+  const final = cutToWordLimit(shortened, limit)
   return heading ? `${heading}\n${final}` : final
 }
 
@@ -1340,6 +1346,33 @@ async function generateParallelV3(
       rawStatementFull = retryRaw
       statement = retried.statement
       notesText = retried.notesText
+    }
+  }
+
+  // A short statement means thin examples. Lengthen it once from the candidate's own details.
+  {
+    const target = targetWordsFor(confirmation ? Object.values(confirmation).filter(v => v.ticked).length : null)
+    const wc = countWordsV3(statement)
+    if (options.provider !== 'copilot' && wc >= 300 && wc < Math.round(target * 0.85)) {
+      console.warn(`V3_EXPAND statement is ${wc} words, target ${target}`)
+      try {
+        const allowedText = [candidateBlockForQuestions(client), ...(confirmed?.duties ?? []).filter(d => d.done).map(d => `- ${d.text}`)].join('\n').slice(0, 9000)
+        const msg = await withRetry(() =>
+          anthropic.messages.create({
+            model: generationModel,
+            max_tokens: 4096,
+            temperature: 0.8,
+            system: EXPAND_SYSTEM,
+            messages: [{ role: 'user', content: expandUser({ words: wc, target, allowedText, statement }) }],
+          } as MessageCreateParamsNonStreaming, { timeout: 180000 })
+        )
+        const out = msg.content[0]?.type === 'text' ? splitWriterOutput(msg.content[0].text.trim()).statement : ''
+        const owc = countWordsV3(out)
+        if (owc > wc + 60 && owc <= 1400) statement = out
+        else console.warn(`V3_EXPAND ignored: result ${owc} words`)
+      } catch (err) {
+        console.warn('V3_EXPAND failed (non-fatal):', err instanceof Error ? err.message : err)
+      }
     }
   }
 

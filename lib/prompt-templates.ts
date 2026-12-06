@@ -4,6 +4,10 @@
 
 // The most words allowed in the answer to each specific application question.
 export const ANSWER_WORD_LIMIT = 150
+// A question with more than 3 points to address may run longer.
+export const ANSWER_WORD_LIMIT_MANY = 400
+export const MANY_POINTS_FROM = 4
+export const answerLimitFor = (requirementCount: number) => (requirementCount >= MANY_POINTS_FROM ? ANSWER_WORD_LIMIT_MANY : ANSWER_WORD_LIMIT)
 
 export const WORD_FILTER_SYSTEM =
   'You are a precise text editor. You make a statement read like a real healthcare worker wrote it.'
@@ -25,7 +29,7 @@ export function questionShortenUser(limit: number, requirements: string[], answe
   return `Shorten this answer to at most ${limit} words, not counting the heading line. Keep the facts, the first person voice and plain British English. Keep a plain mention, using its own key words, of every requirement below. Cut adjectives, repetition and any reflection that is not needed. Keep the two short paragraphs if there are two.\n\nREQUIREMENTS\n${requirements.map((r, k) => `R${k + 1}. ${r}`).join('\n')}\n\nANSWER\n${answer}`
 }
 
-export const QUESTION_REPAIR_SUFFIX = `\n\nYou are now repairing ONE answer that left out some requirements. Return the complete corrected answer, starting with its "Question N:" heading line, and nothing else. Keep what already works. For each missing requirement add one plain sentence, using its own key words: a real example from CANDIDATE if there is one, otherwise the closest real duty, or a short willingness-to-learn sentence for a skill or qualification the candidate has not listed. Invent nothing. The whole answer must be 150 words or fewer, not counting the heading line.`
+export const QUESTION_REPAIR_SUFFIX = `\n\nYou are now repairing ONE answer that left out some requirements. Return the complete corrected answer, starting with its "Question N:" heading line, and nothing else. Keep what already works. For each missing requirement add one plain sentence, using its own key words: a real example from CANDIDATE if there is one, otherwise the closest real duty, or a short willingness-to-learn sentence for a skill or qualification the candidate has not listed. Invent nothing. The whole answer must stay within the word limit for this question, not counting the heading line: 150 words, or 400 words when the question has more than 3 requirements.`
 
 export const DUTIES_SYSTEM =
   'You write the "previous role duties" list for an NHS job application. Reply with JSON only.'
@@ -82,3 +86,23 @@ export function previousTitleUser(p: {
 }
 
 export const OUTPUT_REMINDER = `\n\n=== OUTPUT REMINDER ===\nReply with the finished statement only. The first word of your reply is the first word of the statement, followed by ===NOTES===. Write no comments, issues or explanations. Work with the information given, and use the NHS Constitution values if no trust values are stated.`
+
+export const EXPAND_SYSTEM = 'You are a precise text editor. Return only the full statement, nothing before or after it.'
+
+export function expandUser(p: { words: number; target: number; allowedText: string; statement: string }): string {
+  return `This NHS supporting statement is ${p.words} words. It is too short and its examples are thin. Lengthen it to about ${p.target} words, and never more than 1,400.
+
+How to lengthen it:
+- Deepen the examples that are already there. For each one add what the candidate saw or measured (with units), the tool or equipment used, the steps in the order they happened, who they told or worked with, and what happened afterwards.
+- Where a criterion has only one short sentence, give it a short example from the details under ALLOWED.
+- Use only facts, workplaces, duties and qualifications found under ALLOWED. Do not add any qualification, registration, course, procedure that needs sign-off, or employer that is not there. Do not invent names.
+- Keep every heading, every exact person specification phrase, the job titles as written, the previous workplace title, and the closing line "Thank you."
+- Keep the same first person, plain British English, slightly formal voice. No dashes, no bold, no lists of three qualities, no lessons-learned summary lines.
+- Do not repeat an example. Do not add a section.
+
+ALLOWED (the candidate's details and confirmed duties):
+${p.allowedText}
+
+STATEMENT
+${p.statement}`
+}

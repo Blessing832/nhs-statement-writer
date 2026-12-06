@@ -526,14 +526,14 @@ describe('criteria checklist: what the writer is told', () => {
     })
     const factual = text.split('=== SHORT FACTUAL CRITERIA ===')[1]?.split('===')[0] ?? ''
     expect(factual).not.toContain('Level 3 Diploma')
-    expect(text).toMatch(/TOTAL TARGET: 8\d\d words/)
-    expect(text).toContain('Do not pad')
+    expect(text).toMatch(/TOTAL TARGET: 1,0\d\d words/)
+    expect(text).toContain('Do not invent')
   })
 
   it('writes as before when nothing has been ticked or untagged', () => {
     const text = buildV3UserPrompt(client, job, essential, [], { style: '1' }, undefined, { methods: {} })
     expect(text).not.toContain('[CONFIRMED]')
-    expect(text).toContain('TOTAL TARGET: 1,300 words')
+    expect(text).toContain('TOTAL TARGET: 1,350 words')
   })
 })
 

@@ -1,5 +1,5 @@
 import { SHARED_ACCURACY_RULES } from './shared-rules'
-import { ANSWER_WORD_LIMIT } from '../prompt-templates'
+import { ANSWER_WORD_LIMIT, ANSWER_WORD_LIMIT_MANY } from '../prompt-templates'
 
 export function getEnglandWalesQuestionsPrompt(): string {
   return `You write the answers to the specific questions on an NHS job application form, as the candidate, in first person.
@@ -40,7 +40,7 @@ WRITING LIKE A PERSON
 - Spell course, system and organisation names exactly as written in CANDIDATE.
 
 LENGTH
-Every answer is ${ANSWER_WORD_LIMIT} words at most, not counting its heading line. Aim for 120 to ${ANSWER_WORD_LIMIT}. Never go over, even when a question has many requirements: name each one in a short plain phrase and let one example cover several. Write 1 to 2 short paragraphs. Never one block.
+Every answer is ${ANSWER_WORD_LIMIT} words at most, not counting its heading line, aiming for 120 to ${ANSWER_WORD_LIMIT}. The one exception: a question with more than 3 requirements (R4 or more) may run up to ${ANSWER_WORD_LIMIT_MANY} words, aiming for about 90 words per requirement. Never go over the limit for that question. Name each requirement in a short plain phrase and let one example cover several. Write 1 to 2 short paragraphs for a 150 word answer and 3 to 4 for a longer one. Never one block.
 
 FORMAT
 For each question write a heading line exactly like:

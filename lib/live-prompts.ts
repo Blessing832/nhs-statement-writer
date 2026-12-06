@@ -9,7 +9,7 @@ import { EXTRACT_SYSTEM } from './extract-criteria'
 import {
   WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX,
   DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser,
-  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT,
+  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, ANSWER_WORD_LIMIT_MANY, EXPAND_SYSTEM, expandUser,
 } from './prompt-templates'
 import type { Client, ScrapeResult } from './types'
 
@@ -125,8 +125,11 @@ export function getLivePrompts(): { version: { commit: string; message: string }
     section('duties', 'Helper steps', 'Previous role duties (fallback)',
       'Writes the list of previous role duties when the statement did not produce one.',
       writerLine, `${DUTIES_SYSTEM}\n\n---\n\n${dutiesUser({ jobTitle: '(job title)', organisation: '(employer)', previousTitle: '(previous job title)', speciality: '(speciality)', candidateBlock: '(candidate profile)' })}`),
-    section('question-shorten', 'Helper steps', `Question answer shortener (${ANSWER_WORD_LIMIT} words maximum)`,
-      `Shortens any application question answer that goes over ${ANSWER_WORD_LIMIT} words. Anything still over is cut back to whole sentences.`,
+    section('expand', 'Helper steps', 'Lengthen a short statement',
+      'Runs once when the statement comes back well under its target length (the form allows 1,400 words). It deepens the examples from the candidate\'s own details.',
+      writerLine, `${EXPAND_SYSTEM}\n\n---\n\n${expandUser({ words: 900, target: 1350, allowedText: '(candidate profile and confirmed duties)', statement: '(the short statement)' })}`),
+    section('question-shorten', 'Helper steps', `Question answer shortener (${ANSWER_WORD_LIMIT} words, or ${ANSWER_WORD_LIMIT_MANY} for questions with more than 3 points)`,
+      `Shortens any application question answer that goes over its limit (${ANSWER_WORD_LIMIT} words, or ${ANSWER_WORD_LIMIT_MANY} when the question has more than 3 points). Anything still over is cut back to whole sentences.`,
       'Claude: claude-haiku-4-5-20251001. Mistral quick model.', `${QUESTION_SHORTEN_SYSTEM}\n\n---\n\n${questionShortenUser(ANSWER_WORD_LIMIT, ['(requirement 1)', '(requirement 2)'], 'Question 1: (heading)\n(answer)')}`),
     section('trim', 'Helper steps', 'Paragraph trim',
       'Shortens a paragraph that is over its word limit.',
