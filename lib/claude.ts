@@ -1245,8 +1245,19 @@ async function generateParallelV3(
     const notes = idx >= 0 ? raw.slice(idx + (m?.[0].length ?? 11)).trim() : ''
     const cleaned = stripLeadingCommentary(body)
     if (cleaned.removed) console.warn(`V3_PREAMBLE_STRIPPED chars=${cleaned.removed.length}`)
+    // Some models (Mistral) do not follow the exact layout. Never throw a whole reply away for it:
+    // drop only lines that are plainly a label or a lead-in and keep the rest.
+    let statementText = cleaned.statement
+    if (!statementText.trim() && body.trim()) {
+      statementText = body
+        .split(/\n\s*\n/)
+        .filter(p => !/^\W*(?:here(?:'s| is| are)\b|below is\b|statement\s*:?\W*$|supporting statement\W*$)/i.test(p.trim()))
+        .join('\n\n')
+        .trim()
+      console.warn(`V3_EMPTY_AFTER_STRIP using fallback, words=${countWordsV3(statementText)} head=${JSON.stringify(body.slice(0, 160))}`)
+    }
     return {
-      statement: cleaned.statement,
+      statement: statementText,
       notesText: cleaned.removed ? `WRITER COMMENTARY (removed from the statement, admin only):\n${cleaned.removed}\n\n${notes}` : notes,
     }
   }
@@ -1313,7 +1324,7 @@ async function generateParallelV3(
     .replace(/\*\*/g, '')
     .replace(/^(Story|Scenario)\s*\d*\s*:\s*/gim, '')
     .replace(/\s*\([ED]\d+(?:[,;]\s*[ED]\d+)*\)/g, '')
-  if (!statement) throw new Error('V3 generation returned empty statement')
+  if (!statement) throw new Error(`V3 generation returned empty statement (the AI sent back ${countWordsV3(rawStatementFull)} words${rawStatementFull.trim() ? `, starting: "${rawStatementFull.trim().slice(0, 120).replace(/\s+/g, ' ')}"` : ' of text. The reply was blank'})`)
 
   // ── Paragraph-level word limit enforcement ────────────────────────────────
   statement = await trimStatementV3(statement, essentialCriteria, desirableCriteria)
