@@ -23,3 +23,18 @@ describe('live prompts shown in admin', () => {
     expect(byId('request')).not.toMatch(/full_name|Name:/i)
   })
 })
+
+import { fromMistralResponse, toMistralRequest } from '../lib/llm'
+describe('Mistral reasoning replies', () => {
+  it('keeps only the written text, never the thinking', () => {
+    const msg = fromMistralResponse({ choices: [{ finish_reason: 'stop', message: { content: [
+      { type: 'thinking', text: undefined } as never,
+      { type: 'text', text: 'I worked on a ward.' },
+    ] } }] })
+    expect((msg.content[0] as { text: string }).text).toBe('I worked on a ward.')
+  })
+  it('gives the model room beyond the Claude token limit', () => {
+    const body = toMistralRequest({ model: 'claude-sonnet-4-6', max_tokens: 4096, messages: [{ role: 'user', content: 'hi' }] })
+    expect(body.max_tokens).toBe(12288)
+  })
+})

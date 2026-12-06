@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({
           model, max_tokens: maxTokens, temperature: 0.7,
+          ...(process.env.MISTRAL_REASONING_EFFORT !== 'off' ? { reasoning_effort: process.env.MISTRAL_REASONING_EFFORT ?? 'none' } : {}),
           messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: user }],
         }),
         signal: AbortSignal.timeout(90000),
@@ -30,14 +31,16 @@ export async function POST(req: NextRequest) {
       let parsed: { model?: string; choices?: Array<{ message?: { content?: unknown }; finish_reason?: string }>; usage?: unknown } = {}
       try { parsed = JSON.parse(text) } catch { /* not JSON */ }
       const content = parsed.choices?.[0]?.message?.content
-      const reply = typeof content === 'string' ? content : JSON.stringify(content ?? '')
+      const reply = typeof content === 'string' ? content : Array.isArray(content) ? content.filter((c: { type?: string }) => c.type === 'text').map((c: { text?: string }) => c.text ?? '').join('') : ''
+      const thinking = Array.isArray(content) && content.some((c: { type?: string }) => c.type === 'thinking')
       return {
         label, model, status: res.status, seconds: Math.round((Date.now() - started) / 100) / 10,
         finish: parsed.choices?.[0]?.finish_reason ?? null,
         contentType: Array.isArray(content) ? 'array' : typeof content,
         words: reply.trim().split(/\s+/).filter(Boolean).length,
-        sample: res.ok ? reply.slice(0, 200) : text.slice(0, 300),
-        ok: res.ok && reply.trim().length > 2 && reply !== '""',
+        sample: res.ok ? (reply.slice(0, 200) || text.slice(0, 200)) : text.slice(0, 300),
+        ok: res.ok && reply.trim().length > 2,
+        thinking,
       }
     } catch (e) {
       return { label, model, status: 0, seconds: Math.round((Date.now() - started) / 100) / 10, finish: null, contentType: 'none', words: 0, sample: e instanceof Error ? e.message : 'failed', ok: false }

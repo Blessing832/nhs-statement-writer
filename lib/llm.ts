@@ -59,8 +59,11 @@ export function toMistralRequest(params: Params): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: mistralModelFor(params.model),
     messages,
-    max_tokens: params.max_tokens,
+    // Reasoning models spend part of this limit on hidden thinking, so give them room.
+    max_tokens: Math.min(16000, params.max_tokens * 3),
   }
+  const effort = process.env.MISTRAL_REASONING_EFFORT ?? 'none'
+  if (effort && effort !== 'off') body.reasoning_effort = effort
   if (typeof params.temperature === 'number') body.temperature = Math.min(1.5, Math.max(0, params.temperature))
   return body
 }
@@ -75,7 +78,7 @@ interface MistralResponse {
 export function fromMistralResponse(json: MistralResponse): Anthropic.Message {
   const choice = json.choices?.[0]
   const raw = choice?.message?.content
-  const text = typeof raw === 'string' ? raw : (raw ?? []).filter(c => c.type === 'text' || c.text).map(c => c.text ?? '').join('')
+  const text = typeof raw === 'string' ? raw : (raw ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('')
   return {
     id: json.id ?? 'mistral',
     type: 'message',
@@ -101,12 +104,20 @@ async function mistralCreate(params: Params, options?: { timeout?: number }): Pr
   const controller = new AbortController()
   const timer = options?.timeout ? setTimeout(() => controller.abort(), options.timeout) : null
   try {
-    const res = await fetch(`${base}/v1/chat/completions`, {
+    const send = (body: Record<string, unknown>) => fetch(`${base}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify(toMistralRequest(params)),
+      body: JSON.stringify(body),
       signal: controller.signal,
     })
+    const reqBody = toMistralRequest(params)
+    let res = await send(reqBody)
+    if ((res.status === 400 || res.status === 422) && 'reasoning_effort' in reqBody) {
+      // This model does not take the reasoning setting: ask again without it.
+      const { reasoning_effort: _unused, ...plain } = reqBody
+      void _unused
+      res = await send(plain)
+    }
     if (!res.ok) {
       const body = (await res.text()).slice(0, 300)
       throw new Anthropic.APIError(res.status, { type: 'api_error', message: body }, `Mistral error ${res.status}: ${body}`, undefined)
