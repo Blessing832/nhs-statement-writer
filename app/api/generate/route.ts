@@ -9,6 +9,7 @@ import { runNHSV3Pipeline } from '@/lib/nhs-v3-pipeline'
 import { applyReplacements } from '@/lib/bannedWords'
 import { stripLeadingCommentary, cleanPunctuation } from '@/lib/sanitize-statement'
 import { publicAnalysis } from '@/lib/public-analysis'
+import { parseProvider, mistralConfigured, selectProvider } from '@/lib/llm'
 import { normaliseConfirmed } from '@/lib/extract-criteria'
 
 // ── Banned-word replacement map — cached in-process for 5 minutes ─────────────
@@ -68,6 +69,7 @@ export async function POST(req: NextRequest) {
     previousJobTitle,
     previousSpeciality,
     confirmedCriteria,
+    aiProvider,
   } = await req.json()
 
   if (!client_code || !vacancy_url || !jobData) {
@@ -82,6 +84,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Please enter the previous job title before generating.' }, { status: 400 })
   }
   const confirmed = normaliseConfirmed(confirmedCriteria)
+
+  // Which AI engine answers this request (Claude by default). Mistral needs a key on the server.
+  const chosenProvider = parseProvider(aiProvider)
+  if (chosenProvider === 'mistral' && !mistralConfigured()) {
+    return NextResponse.json({ error: 'Mistral is not set up yet. Please choose Claude under AI engine.' }, { status: 400 })
+  }
+  selectProvider(chosenProvider)
   const previousRoleLine = `PREVIOUS ROLE FOR THIS APPLICATION: describe the candidate's previous workplace (the "Previous" entry in Work history) with the job title "${prevTitle}"${prevSpeciality ? ` in the speciality "${prevSpeciality}"` : ''}. Set the examples there${prevSpeciality ? ' to evidence this speciality' : ' in the speciality of the advertised role'}. Keep the employer name and dates as given, and do not change the current role.`
   const instructionsWithRole = [typeof instructions === 'string' ? instructions.trim() : '', previousRoleLine].filter(Boolean).join('\n\n')
 

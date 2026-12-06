@@ -1,10 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { createLLM } from './llm'
 import fs from 'fs'
 import path from 'path'
 import { Client, StatementAnalysis, CoverageReport, CriterionCoverage } from './types'
 import { verifyCriteriaV3 } from './verify-criteria'
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
+const anthropic = createLLM(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! }))
 
 // V3 removes: 'Evidence of', 'Ability to demonstrate', 'Ability to work', 'Ability to communicate'
 const BANNED_PHRASES_V3 = [

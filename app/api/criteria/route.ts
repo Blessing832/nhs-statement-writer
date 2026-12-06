@@ -4,16 +4,17 @@ import { supabaseAdmin } from '@/lib/supabase'
 import { extractCriteria } from '@/lib/extract-criteria'
 import { verifyCriteriaV3 } from '@/lib/verify-criteria'
 import { CriteriaChecklistData } from '@/lib/types'
+import { createLLM, parseProvider, mistralConfigured, selectProvider } from '@/lib/llm'
 
 export const maxDuration = 120
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
+const anthropic = createLLM(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! }))
 
 // Step 2 of writing a statement: read the advert and return the person specification as a
 // checklist. Criteria whose key terms already appear in the candidate's profile come back
 // pre-ticked (a suggestion only: the candidate decides).
 export async function POST(req: NextRequest) {
-  const { client_code, jobData, pastedPersonSpec } = await req.json().catch(() => ({}))
+  const { client_code, jobData, pastedPersonSpec, aiProvider } = await req.json().catch(() => ({}))
   if (!client_code || !jobData) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
@@ -25,6 +26,12 @@ export async function POST(req: NextRequest) {
     .eq('is_active', true)
     .single()
   if (!client) return NextResponse.json({ error: 'Invalid or inactive client code' }, { status: 401 })
+
+  const chosenProvider = parseProvider(aiProvider)
+  if (chosenProvider === 'mistral' && !mistralConfigured()) {
+    return NextResponse.json({ error: 'Mistral is not set up yet. Please choose Claude under AI engine.' }, { status: 400 })
+  }
+  selectProvider(chosenProvider)
 
   const rawText = [
     typeof jobData.rawText === 'string' ? jobData.rawText : '',

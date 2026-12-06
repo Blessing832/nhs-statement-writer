@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { createLLM } from './llm'
 import type { MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/messages'
 import fs from 'fs'
 import path from 'path'
@@ -14,9 +15,9 @@ import { verifyCriteriaV3 } from './verify-criteria'
 import { extractCriteria } from './extract-criteria'
 import { supabaseAdmin } from './supabase'
 
-const anthropic = new Anthropic({
+const anthropic = createLLM(new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-})
+}))
 
 // OpenAI GPT-4o — uses native fetch, no extra package needed
 async function callGPT4o(

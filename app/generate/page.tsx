@@ -5,6 +5,7 @@ import { StatementAnalysis, CoverageReport } from '@/lib/types'
 import { FileDropZone } from '@/components/FileDropZone'
 import { stripLeadingCommentary } from '@/lib/sanitize-statement'
 import { CriteriaChecklist, type ChecklistDraft } from '@/components/CriteriaChecklist'
+import { AiEngineChoice, useAiChoice } from '@/components/AiEngineChoice'
 import type { ConfirmedCriteria, CriteriaChecklistData } from '@/lib/types'
 
 interface Result {
@@ -564,6 +565,7 @@ function GeneratePage() {
   const [writerNotes, setWriterNotes] = useState('')
   const [previousJobTitle, setPreviousJobTitle] = useState('')
   const [previousSpeciality, setPreviousSpeciality] = useState('')
+  const ai = useAiChoice()
   const [stage, setStage] = useState<'form' | 'checklist'>('form')
   const [criteriaData, setCriteriaData] = useState<CriteriaChecklistData | null>(null)
   const [confirmed, setConfirmed] = useState<ConfirmedCriteria | null>(null)
@@ -676,7 +678,7 @@ function GeneratePage() {
       const res = await fetch('/api/criteria', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client_code: clientCode, jobData, pastedPersonSpec: pastedPersonSpec.trim() || undefined }),
+        body: JSON.stringify({ client_code: clientCode, jobData, pastedPersonSpec: pastedPersonSpec.trim() || undefined, aiProvider: ai.provider }),
         signal,
       })
       if (!res.ok) return null
@@ -770,6 +772,7 @@ function GeneratePage() {
     previousJobTitle: previousJobTitle.trim(),
     previousSpeciality: previousSpeciality.trim(),
     confirmedCriteria: confirmedPayload,
+    aiProvider: ai.provider,
   })
 
   const writeStatement = async (confirmedPayload: ConfirmedCriteria | undefined, job: Record<string, unknown>, signal: AbortSignal) => {
@@ -893,6 +896,7 @@ function GeneratePage() {
           previousJobTitle: previousJobTitle.trim(),
           previousSpeciality: previousSpeciality.trim(),
           confirmedCriteria: confirmed ?? undefined,
+          aiProvider: ai.provider,
         },
         () => {},
         cachedJobData ?? undefined
@@ -1220,6 +1224,8 @@ function GeneratePage() {
                 {error && (
                   <div className="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-red-700 text-sm">{error}</div>
                 )}
+
+                <AiEngineChoice ai={ai} disabled={loading} />
 
                 <button type="submit" disabled={loading}
                   className="w-full py-3 text-white font-semibold rounded-md cursor-pointer disabled:opacity-60 transition-colors relative overflow-hidden"

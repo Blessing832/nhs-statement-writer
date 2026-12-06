@@ -772,3 +772,107 @@ describe('specifics and confirmed duties', () => {
     }
   })
 })
+
+describe('AI engine choice: Claude or Mistral', () => {
+  const llm = require('../lib/llm')
+
+  afterEach(() => { llm.selectProvider('claude'); delete process.env.MISTRAL_API_KEY; delete process.env.MISTRAL_WRITER_MODEL; delete process.env.MISTRAL_FAST_MODEL })
+
+  it('treats anything but "mistral" as Claude', () => {
+    expect(llm.parseProvider('mistral')).toBe('mistral')
+    expect(llm.parseProvider('claude')).toBe('claude')
+    expect(llm.parseProvider(undefined)).toBe('claude')
+    expect(llm.parseProvider('gpt')).toBe('claude')
+  })
+
+  it('maps Claude model ids to a fast or a writer model', () => {
+    expect(llm.mistralModelFor('claude-haiku-4-5-20251001')).toBe('mistral-small-latest')
+    expect(llm.mistralModelFor('claude-haiku-4-5')).toBe('mistral-small-latest')
+    expect(llm.mistralModelFor('claude-sonnet-4-6')).toBe('mistral-large-latest')
+    process.env.MISTRAL_WRITER_MODEL = 'my-large'
+    process.env.MISTRAL_FAST_MODEL = 'my-small'
+    expect(llm.mistralModelFor('claude-sonnet-4-6')).toBe('my-large')
+    expect(llm.mistralModelFor('claude-haiku-4-5')).toBe('my-small')
+  })
+
+  it('builds the request: system prompt first, text blocks joined, temperature kept in range', () => {
+    const body = llm.toMistralRequest({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 4096,
+      temperature: 1.0,
+      system: [{ type: 'text', text: 'You write statements.', cache_control: { type: 'ephemeral' } }],
+      messages: [{ role: 'user', content: 'Write one.' }],
+    })
+    expect(body.model).toBe('mistral-large-latest')
+    expect(body.max_tokens).toBe(4096)
+    expect(body.temperature).toBe(1)
+    expect(body.messages).toEqual([
+      { role: 'system', content: 'You write statements.' },
+      { role: 'user', content: 'Write one.' },
+    ])
+    expect(llm.toMistralRequest({ model: 'claude-haiku-4-5', max_tokens: 10, temperature: 9, messages: [{ role: 'user', content: 'x' }] }).temperature).toBe(1.5)
+    expect('temperature' in llm.toMistralRequest({ model: 'claude-haiku-4-5', max_tokens: 10, messages: [{ role: 'user', content: 'x' }] })).toBe(false)
+  })
+
+  it('turns a Mistral reply into the shape the pipeline reads', () => {
+    const msg = llm.fromMistralResponse({
+      id: 'abc', model: 'mistral-large-latest',
+      choices: [{ message: { content: 'Hello there' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 120, completion_tokens: 30 },
+    })
+    expect(msg.content[0]).toMatchObject({ type: 'text', text: 'Hello there' })
+    expect(msg.usage.input_tokens).toBe(120)
+    expect(msg.usage.output_tokens).toBe(30)
+    expect(msg.stop_reason).toBe('end_turn')
+    expect(llm.fromMistralResponse({ choices: [{ message: { content: 'cut' }, finish_reason: 'length' }] }).stop_reason).toBe('max_tokens')
+  })
+
+  it('sends a request to Mistral only when Mistral was chosen', async () => {
+    process.env.MISTRAL_API_KEY = 'test-key'
+    const calls: Array<{ url: string; auth: string; body: Record<string, unknown> }> = []
+    const realFetch = global.fetch
+    global.fetch = (async (url: string, init: { headers: Record<string, string>; body: string }) => {
+      calls.push({ url, auth: init.headers.Authorization, body: JSON.parse(init.body) })
+      return { ok: true, json: async () => ({ choices: [{ message: { content: 'from mistral' }, finish_reason: 'stop' }], usage: { prompt_tokens: 5, completion_tokens: 2 } }) }
+    }) as unknown as typeof fetch
+
+    let claudeCalls = 0
+    const client = llm.createLLM({ messages: { create: async () => { claudeCalls++; return { content: [{ type: 'text', text: 'from claude' }] } } } })
+    const params = { model: 'claude-haiku-4-5', max_tokens: 50, messages: [{ role: 'user', content: 'hi' }] }
+
+    llm.selectProvider('claude')
+    expect((await client.messages.create(params)).content[0].text).toBe('from claude')
+    expect(claudeCalls).toBe(1)
+    expect(calls).toHaveLength(0)
+
+    llm.selectProvider('mistral')
+    expect((await client.messages.create(params)).content[0].text).toBe('from mistral')
+    expect(claudeCalls).toBe(1)
+    expect(calls[0].url).toBe('https://api.mistral.ai/v1/chat/completions')
+    expect(calls[0].auth).toBe('Bearer test-key')
+    expect(calls[0].body.model).toBe('mistral-small-latest')
+    global.fetch = realFetch
+  })
+
+  it('reports Mistral errors the way the route already handles API errors', async () => {
+    process.env.MISTRAL_API_KEY = 'test-key'
+    const realFetch = global.fetch
+    global.fetch = (async () => ({ ok: false, status: 429, text: async () => 'rate limited' })) as unknown as typeof fetch
+    llm.selectProvider('mistral')
+    const client = llm.createLLM({ messages: { create: async () => ({}) } })
+    await expect(client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 5, messages: [{ role: 'user', content: 'x' }] })).rejects.toMatchObject({ status: 429 })
+    global.fetch = realFetch
+  })
+
+  it('refuses to call Mistral without a key', async () => {
+    llm.selectProvider('mistral')
+    const client = llm.createLLM({ messages: { create: async () => ({}) } })
+    await expect(client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 5, messages: [{ role: 'user', content: 'x' }] })).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('reports whether a Mistral key exists, never the key', () => {
+    expect(llm.mistralConfigured()).toBe(false)
+    process.env.MISTRAL_API_KEY = 'abc'
+    expect(llm.mistralConfigured()).toBe(true)
+  })
+})

@@ -5,6 +5,7 @@ import { useAdminToken } from '@/lib/admin-context'
 import { FileDropZone } from '@/components/FileDropZone'
 import { StatementAnalysis, CoverageReport, ConfirmedCriteria, CriteriaChecklistData } from '@/lib/types'
 import { CriteriaChecklist, type ChecklistDraft } from '@/components/CriteriaChecklist'
+import { AiEngineChoice, useAiChoice } from '@/components/AiEngineChoice'
 
 interface ClientMatch {
   id: string
@@ -212,6 +213,7 @@ function AdminGenerateInner() {
   const [writerNotes, setWriterNotes] = useState('')
   const [previousJobTitle, setPreviousJobTitle] = useState('')
   const [previousSpeciality, setPreviousSpeciality] = useState('')
+  const ai = useAiChoice()
   const [stage, setStage] = useState<'form' | 'checklist'>('form')
   const [criteriaData, setCriteriaData] = useState<CriteriaChecklistData | null>(null)
   const [confirmed, setConfirmed] = useState<ConfirmedCriteria | null>(null)
@@ -313,7 +315,7 @@ function AdminGenerateInner() {
       const res = await fetch('/api/criteria', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
-        body: JSON.stringify({ client_code: clientCode, jobData, pastedPersonSpec: pastedPersonSpec.trim() || undefined }),
+        body: JSON.stringify({ client_code: clientCode, jobData, pastedPersonSpec: pastedPersonSpec.trim() || undefined, aiProvider: ai.provider }),
         signal,
       })
       if (!res.ok) return null
@@ -367,6 +369,7 @@ function AdminGenerateInner() {
     previousJobTitle: previousJobTitle.trim(),
     previousSpeciality: previousSpeciality.trim(),
     confirmedCriteria: confirmedPayload,
+    aiProvider: ai.provider,
   })
 
   const writeStatement = async (confirmedPayload: ConfirmedCriteria | undefined, job: Record<string, unknown>, signal: AbortSignal) => {
@@ -476,6 +479,7 @@ function AdminGenerateInner() {
           previousJobTitle: previousJobTitle.trim(),
           previousSpeciality: previousSpeciality.trim(),
           confirmedCriteria: confirmed ?? undefined,
+          aiProvider: ai.provider,
         },
         cachedJobData ?? undefined
       )
@@ -750,6 +754,8 @@ function AdminGenerateInner() {
 
 
               {error && <div className="bg-red-50 border border-red-200 rounded-md p-3 text-red-700 text-sm">{error}</div>}
+
+              <AiEngineChoice ai={ai} disabled={loading} />
 
               <button type="submit" disabled={loading}
                 className="w-full py-3 text-white font-semibold rounded-md disabled:opacity-60 cursor-pointer transition-colors"

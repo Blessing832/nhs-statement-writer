@@ -1,9 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { createLLM } from './llm'
 import fs from 'fs'
 import path from 'path'
 import { Client, StatementAnalysis, CoverageReport, CriterionCoverage } from './types'
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
+const anthropic = createLLM(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! }))
 
 const BANNED_PHRASES = [
   'I demonstrate',

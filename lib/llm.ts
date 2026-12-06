@@ -1,0 +1,137 @@
+import { AsyncLocalStorage } from 'async_hooks'
+import Anthropic from '@anthropic-ai/sdk'
+
+// One switch for which AI company answers a request. The writing pipeline calls
+// anthropic.messages.create in about twenty places; wrapping the client here lets a single
+// per-request choice (Claude or Mistral) cover every step without changing each call.
+
+export type AiProvider = 'claude' | 'mistral'
+
+const store = new AsyncLocalStorage<{ provider: AiProvider }>()
+
+export function parseProvider(value: unknown): AiProvider {
+  return value === 'mistral' ? 'mistral' : 'claude'
+}
+
+// Sets the provider for the rest of the current request.
+export function selectProvider(provider: AiProvider): void {
+  store.enterWith({ provider })
+}
+
+export function currentProvider(): AiProvider {
+  return store.getStore()?.provider ?? 'claude'
+}
+
+export function mistralConfigured(): boolean {
+  return !!process.env.MISTRAL_API_KEY
+}
+
+// Claude model ids map onto Mistral by role: the cheap Haiku steps (reading the advert, checking,
+// trimming) use the fast model, everything else (writing, repairs) uses the writer model.
+export function mistralModelFor(claudeModel: string): string {
+  const fast = process.env.MISTRAL_FAST_MODEL || 'mistral-small-latest'
+  const writer = process.env.MISTRAL_WRITER_MODEL || 'mistral-large-latest'
+  return /haiku/i.test(claudeModel) ? fast : writer
+}
+
+type Params = {
+  model: string
+  max_tokens: number
+  temperature?: number
+  system?: string | Array<{ type: string; text?: string }>
+  messages: Array<{ role: string; content: string | Array<{ type: string; text?: string }> }>
+}
+
+function textOf(content: string | Array<{ type: string; text?: string }> | undefined): string {
+  if (!content) return ''
+  if (typeof content === 'string') return content
+  return content.filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n')
+}
+
+export function toMistralRequest(params: Params): Record<string, unknown> {
+  const messages: Array<{ role: string; content: string }> = []
+  const system = textOf(params.system as string | Array<{ type: string; text?: string }> | undefined)
+  if (system) messages.push({ role: 'system', content: system })
+  for (const m of params.messages) {
+    if (m.role === 'system') messages.push({ role: 'system', content: textOf(m.content) })
+    else messages.push({ role: m.role === 'assistant' ? 'assistant' : 'user', content: textOf(m.content) })
+  }
+  const body: Record<string, unknown> = {
+    model: mistralModelFor(params.model),
+    messages,
+    max_tokens: params.max_tokens,
+  }
+  if (typeof params.temperature === 'number') body.temperature = Math.min(1.5, Math.max(0, params.temperature))
+  return body
+}
+
+interface MistralResponse {
+  id?: string
+  model?: string
+  choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> }; finish_reason?: string }>
+  usage?: { prompt_tokens?: number; completion_tokens?: number }
+}
+
+export function fromMistralResponse(json: MistralResponse): Anthropic.Message {
+  const choice = json.choices?.[0]
+  const raw = choice?.message?.content
+  const text = typeof raw === 'string' ? raw : (raw ?? []).filter(c => c.type === 'text' || c.text).map(c => c.text ?? '').join('')
+  return {
+    id: json.id ?? 'mistral',
+    type: 'message',
+    role: 'assistant',
+    model: json.model ?? 'mistral',
+    content: [{ type: 'text', text, citations: null }],
+    stop_reason: choice?.finish_reason === 'length' ? 'max_tokens' : 'end_turn',
+    stop_sequence: null,
+    usage: {
+      input_tokens: json.usage?.prompt_tokens ?? 0,
+      output_tokens: json.usage?.completion_tokens ?? 0,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+    },
+  } as unknown as Anthropic.Message
+}
+
+async function mistralCreate(params: Params, options?: { timeout?: number }): Promise<Anthropic.Message> {
+  const key = process.env.MISTRAL_API_KEY
+  if (!key) throw new Anthropic.APIError(401, { type: 'authentication_error', message: 'MISTRAL_API_KEY is not set' }, 'MISTRAL_API_KEY is not set', undefined)
+
+  const base = (process.env.MISTRAL_BASE_URL || 'https://api.mistral.ai').replace(/\/$/, '')
+  const controller = new AbortController()
+  const timer = options?.timeout ? setTimeout(() => controller.abort(), options.timeout) : null
+  try {
+    const res = await fetch(`${base}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify(toMistralRequest(params)),
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      const body = (await res.text()).slice(0, 300)
+      throw new Anthropic.APIError(res.status, { type: 'api_error', message: body }, `Mistral error ${res.status}: ${body}`, undefined)
+    }
+    return fromMistralResponse(await res.json())
+  } catch (err) {
+    if (err instanceof Anthropic.APIError) throw err
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Anthropic.APIError(408, { type: 'timeout_error', message: 'Mistral request timed out' }, 'Mistral request timed out', undefined)
+    }
+    throw err
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+// Wraps the real Claude client. Requests go to Mistral when the current request chose it.
+export function createLLM(real: Anthropic): Anthropic {
+  const wrapper = {
+    messages: {
+      create: (params: Params, options?: { timeout?: number }) =>
+        currentProvider() === 'mistral'
+          ? mistralCreate(params, options)
+          : (real.messages.create as unknown as (p: Params, o?: unknown) => Promise<Anthropic.Message>)(params, options),
+    },
+  }
+  return wrapper as unknown as Anthropic
+}
