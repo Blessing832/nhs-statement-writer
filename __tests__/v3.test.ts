@@ -804,7 +804,7 @@ describe('AI engine choice: Claude or Mistral', () => {
       messages: [{ role: 'user', content: 'Write one.' }],
     })
     expect(body.model).toBe('mistral-large-latest')
-    expect(body.max_tokens).toBe(4096)
+    expect(body.max_tokens).toBe(12288)
     expect(body.temperature).toBe(1)
     expect(body.messages).toEqual([
       { role: 'system', content: 'You write statements.' },
