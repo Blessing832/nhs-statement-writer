@@ -1,4 +1,5 @@
 'use client'
+import CandidateFiles from '@/components/CandidateFiles'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -605,6 +606,8 @@ export default function EditClientPage() {
             </div>
           </form>
         </div>
+
+        {typeof params.id === 'string' && <CandidateFiles clientId={params.id} token={token} />}
 
         {/* Statement History */}
         {statementLog.length > 0 && (
