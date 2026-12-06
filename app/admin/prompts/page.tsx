@@ -707,12 +707,76 @@ function PromptEditor({
   )
 }
 
+
+interface LiveSection { id: string; group: string; title: string; usedFor: string; model: string; text: string; words: number; fingerprint: string }
+
+function LivePromptsPanel({ token }: { token: string }) {
+  const [data, setData] = useState<{ version: { commit: string; message: string }; sections: LiveSection[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const [copied, setCopied] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetch('/api/admin/live-prompts', { headers: { 'x-admin-token': token } })
+      .then(async (r) => { if (!r.ok) throw new Error('Could not load the live prompts'); return r.json() })
+      .then(setData)
+      .catch((e) => setError(e instanceof Error ? e.message : 'Unknown error'))
+  }, [token])
+
+  if (error) return <p className="text-sm text-red-600">{error}</p>
+  if (!data) return <p className="text-sm text-gray-500">Loading live prompts…</p>
+
+  const groups = Array.from(new Set(data.sections.map((x) => x.group)))
+  const copy = async (x: LiveSection) => {
+    try { await navigator.clipboard.writeText(x.text); setCopied(x.id); setTimeout(() => setCopied(null), 1500) } catch { /* ignore */ }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3">
+        <p className="text-sm font-medium text-green-800">These are the prompts the writer uses right now</p>
+        <p className="text-xs text-green-700 mt-1">
+          This page is read straight from the running code, so every prompt change shows here after the next deploy. Read only: to change a prompt, change it in the code.
+          Running version: <span className="font-mono">{data.version.commit}</span>{data.version.message ? ` (${data.version.message})` : ''}.
+        </p>
+      </div>
+      {groups.map((g) => (
+        <div key={g} className="space-y-3">
+          <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">{g}</h2>
+          {data.sections.filter((x) => x.group === g).map((x) => (
+            <div key={x.id} className="bg-white border border-gray-200 rounded-lg">
+              <button onClick={() => setOpen((o) => ({ ...o, [x.id]: !o[x.id] }))} className="w-full text-left px-4 py-3 cursor-pointer">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-gray-900 text-sm">{x.title}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">{x.usedFor}</p>
+                    <p className="text-xs text-gray-400 mt-1">{x.model} · {x.words.toLocaleString()} words · version {x.fingerprint}</p>
+                  </div>
+                  <span className="text-gray-400 text-sm shrink-0">{open[x.id] ? 'Hide' : 'Read'}</span>
+                </div>
+              </button>
+              {open[x.id] && (
+                <div className="border-t border-gray-100">
+                  <div className="flex justify-end px-4 pt-2">
+                    <button onClick={() => copy(x)} className="text-xs text-gray-500 hover:text-gray-800 underline cursor-pointer">{copied === x.id ? 'Copied' : 'Copy'}</button>
+                  </div>
+                  <pre className="px-4 pb-4 pt-1 text-xs font-mono text-gray-800 whitespace-pre-wrap leading-relaxed max-h-[70vh] overflow-y-auto">{x.text}</pre>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function PromptsPage() {
   const { token } = useContext(AdminContext)
   const [prompts, setPrompts] = useState<Prompts | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'england-wales' | 'scotland' | 'banned-words' | 'paragraph-openers'>('england-wales')
+  const [activeTab, setActiveTab] = useState<'live' | 'england-wales' | 'scotland' | 'banned-words' | 'paragraph-openers'>('live')
 
   const load = async () => {
     setLoading(true)
@@ -772,7 +836,7 @@ export default function PromptsPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Prompt Editor</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Edit the system prompts used to generate statements. What you save here is used for every statement — no word count limit.
+          The Live prompts tab shows the prompts the writer really uses now. The other tabs are the older editable prompts. What you save there is used for every statement — no word count limit.
           To go back to the built-in prompt, click "Reset to default".
         </p>
       </div>
@@ -793,6 +857,16 @@ export default function PromptsPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
+        <button
+          onClick={() => setActiveTab('live')}
+          className={`shrink-0 px-4 sm:px-5 py-2.5 text-sm font-medium rounded-t-md cursor-pointer transition-colors ${
+            activeTab === 'live'
+              ? 'bg-white border border-b-white border-gray-200 text-gray-900 -mb-px'
+              : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Live prompts
+        </button>
         {(['england-wales', 'scotland'] as const).map((r) => (
           <button
             key={r}
@@ -832,7 +906,9 @@ export default function PromptsPage() {
       </div>
 
       {/* Active panel */}
-      {activeTab === 'banned-words' ? (
+      {activeTab === 'live' ? (
+        <LivePromptsPanel token={token} />
+      ) : activeTab === 'banned-words' ? (
         <BannedWordsPanel token={token} />
       ) : activeTab === 'paragraph-openers' ? (
         <ParagraphOpenersPanel token={token} />

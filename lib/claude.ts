@@ -382,6 +382,7 @@ export function buildV3UserPrompt(
 }
 
 import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -421,7 +422,7 @@ const V3_ORDINARY_NHS_WORDS = new Set([
   'This resulted in', 'This led to', 'As a result', 'not only',
 ])
 
-const V3_TELL_DESCRIPTIONS: Record<string, string> = {
+export const V3_TELL_DESCRIPTIONS: Record<string, string> = {
   'belief-claim': 'a statement of belief ("I view... as core") (replace it with what the candidate did in one real situation, or cut it)',
   'training-claim': 'saying training is "current" (name the course and year only if the profile gives them, otherwise cut it)',
   'internal-doc': 'a Trust-internal competency document (remove the sentence unless the candidate confirmed it)',
@@ -545,10 +546,10 @@ async function applyV3WordFilter(
     model: 'claude-sonnet-4-6',
     max_tokens: 1500,
     temperature: 0.7,
-    system: 'You are a precise text editor. You make a statement read like a real healthcare worker wrote it.',
+    system: WORD_FILTER_SYSTEM,
     messages: [{
       role: 'user',
-      content: `Rewrite each numbered sentence so it no longer contains the problem listed beside it. Keep the facts, tense and first-person voice, in plain British English. If a sentence only states a lesson or summary, shorten it to its factual part. Keep any exact person specification wording unchanged. Return the sentences in the same order, one per line, numbered, with no extra lines.\n\n${affected.map(([sent, what], i) => `${i + 1}. [avoid: ${[...what].join('; ')}] ${sent}`).join('\n')}`,
+      content: wordFilterUser(affected.map(([sent, what]) => [sent, [...what]] as [string, string[]])),
     }],
   })
 
@@ -613,10 +614,10 @@ async function rewriteParagraphToLimit(
     model: 'claude-haiku-4-5-20251001',
     max_tokens: 300,
     temperature: 0.7,
-    system: 'You are a precise text editor. Return only the rewritten paragraph, nothing else before or after it.',
+    system: TRIM_SYSTEM,
     messages: [{
       role: 'user',
-      content: `Rewrite this paragraph in at most ${wordLimit} words.${keepLine} Keep the facts. Cut adjectives and repetition. Return only the rewritten paragraph.\n\n${para}`,
+      content: trimUser(wordLimit, keepLine, para),
     }],
   }, { timeout: 25000 })
   const out = msg.content[0]?.type === 'text' ? msg.content[0].text.trim() : ''
@@ -879,7 +880,7 @@ async function answerQuestionsV3(
         model,
         max_tokens: Math.min(2500, Math.round(Math.min(450, Math.max(180, 90 * q.requirements.length)) * 2) + 300),
         temperature: 0.7,
-        system: `${getEnglandWalesQuestionsPrompt()}\n\nYou are now repairing ONE answer that left out some requirements. Return the complete corrected answer, starting with its "Question N:" heading line, and nothing else. Keep what already works. For each missing requirement add one plain sentence, using its own key words: a real example from CANDIDATE if there is one, otherwise the closest real duty, or a short willingness-to-learn sentence for a skill or qualification the candidate has not listed. Invent nothing.`,
+        system: `${getEnglandWalesQuestionsPrompt()}${QUESTION_REPAIR_SUFFIX}`,
         messages: [{
           role: 'user',
           content: `CANDIDATE:\n${candidateBlockForQuestions(client)}\n\nJOB: ${jobData.jobTitle} at ${jobData.organisation}\n\nQUESTION ${q.number}${q.title ? ` (${q.title})` : ''}\n${q.requirements.map((r, k) => `R${k + 1}. ${r}`).join('\n')}\n\nREQUIREMENTS MISSING FROM THE ANSWER:\n${missing.map(m => `- ${m}`).join('\n')}\n\nCURRENT ANSWER:\n${answer}`,
@@ -915,18 +916,10 @@ async function generatePreviousRoleDuties(client: Client, jobData: ScrapeResult,
     model,
     max_tokens: 1800,
     temperature: 0.7,
-    system: 'You write the "previous role duties" list for an NHS job application. Reply with JSON only.',
+    system: DUTIES_SYSTEM,
     messages: [{
       role: 'user',
-      content: `JOB: ${jobData.jobTitle} at ${jobData.organisation}
-
-ROLE MATCH: the candidate's PREVIOUS workplace (the "Previous" entry in Work history) is described with the job title "${previousRole?.title || jobData.jobTitle}"${previousRole?.speciality ? ` in the speciality "${previousRole.speciality}"` : ' in the speciality of the advertised role'}. Keep the real employer name.
-
-CANDIDATE:
-${candidateBlockForQuestions(client)}
-
-Write exactly 7 key duties from that previous role, as a JSON object: {"duties":["...", ...]}
-Rules: every duty in past tense; begin each with a strong past-tense action verb (Delivered, Led, Coordinated, Managed, Monitored, Escalated, Improved, Developed, Supported); each over 25 words, specific and outcome-focused, with the situation, the action taken, any collaboration or governance angle, and a measurable impact on patient care or the service; retain real employer or NHS Trust names from the candidate profile; do not name UK software by brand (write "electronic patient record system"); no pay bands; no dashes; no comments.`,
+      content: dutiesUser({ jobTitle: jobData.jobTitle, organisation: jobData.organisation, previousTitle: previousRole?.title || jobData.jobTitle, speciality: previousRole?.speciality, candidateBlock: candidateBlockForQuestions(client) }),
     }],
   } as MessageCreateParamsNonStreaming, { timeout: 60000 })
   const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
@@ -962,19 +955,10 @@ async function addSpecifics(
       model,
       max_tokens: 1800,
       temperature: 0.4,
-      system: 'You are a precise text editor. Reply with JSON only.',
+      system: SPECIFICS_SYSTEM,
       messages: [{
         role: 'user',
-        content: `JOB: ${jobData.jobTitle} at ${jobData.organisation}. Patient group: ${context.patientGroup}.
-
-Each numbered paragraph below lacks concrete specifics. Rewrite each so it includes one or two measurements with their units (blood pressure in mmHg, pulse and respiratory rate per minute, oxygen saturation in %, temperature in °C, fluids in mL, weight in kg, time in minutes), the named tool or equipment used (for example pulse oximeter, sphygmomanometer, NEWS2 or PEWS chart, fluid balance chart, hoist, call bell, handover sheet, the record system), and the steps of the procedure in order. Use only everyday equipment, measurements and tasks of this job at this band. Do not add venepuncture, cannulation, catheter care, point-of-care testing, ECG or any other procedure that needs training or sign-off unless it appears under ALLOWED. Measurements must make clinical sense for the story and the patient group. Keep the same facts, people, order and outcome. Keep each paragraph within 20% of its current length. Change nothing else.
-
-ALLOWED (the candidate's profile and confirmed duties):
-${allowedText.slice(0, 3000)}
-
-Return {"edits":[{"paragraph":<number>,"text":"<full paragraph>"}]}
-
-${lacking.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n')}`,
+        content: specificsUser({ jobTitle: jobData.jobTitle, organisation: jobData.organisation, patientGroup: context.patientGroup, allowedText: allowedText.slice(0, 3000), paragraphs: lacking.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n') }),
       }],
     } as MessageCreateParamsNonStreaming, { timeout: 60000 })
     const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
@@ -1050,10 +1034,10 @@ export async function ensurePreviousTitle(
       model,
       max_tokens: 1500,
       temperature: 0.3,
-      system: 'You are a precise text editor. Reply with JSON only.',
+      system: PREVIOUS_TITLE_SYSTEM,
       messages: [{
         role: 'user',
-        content: `The candidate's PREVIOUS workplace${employer ? ` (${employer})` : ''} must be described with the job title "${title}"${speciality ? ` in the speciality "${speciality}"` : ''}.\n\nIn each numbered paragraph below, wherever the previous workplace's job title or role is mentioned, make it read exactly "${title}". If a paragraph describes the previous role without stating a title, add it once, naturally (for example "I worked as a ${title}${employer ? ` at ${employer}` : ''}"). Do not touch the current role. Change nothing else.\n\nReturn {"edits":[{"paragraph":<number>,"text":"<full corrected paragraph>"}]}\n\n${indexes.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n')}`,
+        content: previousTitleUser({ employer, title, speciality, paragraphs: indexes.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n') }),
       }],
     } as MessageCreateParamsNonStreaming, { timeout: 60000 })
     const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
@@ -1282,7 +1266,7 @@ async function generateParallelV3(
         system: [{ type: 'text', text: v3SystemPrompt, cache_control: { type: 'ephemeral' } }],
         messages: [{
           role: 'user',
-          content: `${v3UserPrompt}\n\n=== OUTPUT REMINDER ===\nReply with the finished statement only. The first word of your reply is the first word of the statement, followed by ===NOTES===. Write no comments, issues or explanations. Work with the information given, and use the NHS Constitution values if no trust values are stated.`,
+          content: `${v3UserPrompt}${OUTPUT_REMINDER}`,
         }],
       } as MessageCreateParamsNonStreaming, { timeout: 180000 })
     )

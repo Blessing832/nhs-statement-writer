@@ -13,7 +13,7 @@ export interface ExtractedCriteria {
   duties: string[]
 }
 
-const EXTRACT_SYSTEM = `You are an NHS job application analyst. Read the whole job posting; the person specification is often at the END.
+export const EXTRACT_SYSTEM = `You are an NHS job application analyst. Read the whole job posting; the person specification is often at the END.
 Return ONLY valid JSON, no markdown, in this shape:
 {"essential":[{"text":"...","method":"A"}],"desirable":[{"text":"...","method":"A"}],"trustValues":["..."],"jobSummary":"...","jobTitle":"...","organisation":"...","duties":["..."]}
 Rules:

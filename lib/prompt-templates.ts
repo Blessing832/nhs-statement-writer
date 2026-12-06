@@ -1,0 +1,75 @@
+// Every helper prompt the writer sends besides the main statement prompt lives here.
+// lib/claude.ts builds its requests from these functions and the admin "Live prompts"
+// page prints them, so the text you read in admin is always the text that is sent.
+
+export const WORD_FILTER_SYSTEM =
+  'You are a precise text editor. You make a statement read like a real healthcare worker wrote it.'
+
+export function wordFilterUser(items: Array<[string, string[]]>): string {
+  return `Rewrite each numbered sentence so it no longer contains the problem listed beside it. Keep the facts, tense and first-person voice, in plain British English. If a sentence only states a lesson or summary, shorten it to its factual part. Keep any exact person specification wording unchanged. Return the sentences in the same order, one per line, numbered, with no extra lines.\n\n${items.map(([sent, what], i) => `${i + 1}. [avoid: ${what.join('; ')}] ${sent}`).join('\n')}`
+}
+
+export const TRIM_SYSTEM =
+  'You are a precise text editor. Return only the rewritten paragraph, nothing else before or after it.'
+
+export function trimUser(wordLimit: number, keepLine: string, para: string): string {
+  return `Rewrite this paragraph in at most ${wordLimit} words.${keepLine} Keep the facts. Cut adjectives and repetition. Return only the rewritten paragraph.\n\n${para}`
+}
+
+export const QUESTION_REPAIR_SUFFIX = `\n\nYou are now repairing ONE answer that left out some requirements. Return the complete corrected answer, starting with its "Question N:" heading line, and nothing else. Keep what already works. For each missing requirement add one plain sentence, using its own key words: a real example from CANDIDATE if there is one, otherwise the closest real duty, or a short willingness-to-learn sentence for a skill or qualification the candidate has not listed. Invent nothing.`
+
+export const DUTIES_SYSTEM =
+  'You write the "previous role duties" list for an NHS job application. Reply with JSON only.'
+
+export function dutiesUser(p: {
+  jobTitle: string
+  organisation: string
+  previousTitle: string
+  speciality?: string
+  candidateBlock: string
+}): string {
+  return `JOB: ${p.jobTitle} at ${p.organisation}
+
+ROLE MATCH: the candidate's PREVIOUS workplace (the "Previous" entry in Work history) is described with the job title "${p.previousTitle}"${p.speciality ? ` in the speciality "${p.speciality}"` : ' in the speciality of the advertised role'}. Keep the real employer name.
+
+CANDIDATE:
+${p.candidateBlock}
+
+Write exactly 7 key duties from that previous role, as a JSON object: {"duties":["...", ...]}
+Rules: every duty in past tense; begin each with a strong past-tense action verb (Delivered, Led, Coordinated, Managed, Monitored, Escalated, Improved, Developed, Supported); each over 25 words, specific and outcome-focused, with the situation, the action taken, any collaboration or governance angle, and a measurable impact on patient care or the service; retain real employer or NHS Trust names from the candidate profile; do not name UK software by brand (write "electronic patient record system"); no pay bands; no dashes; no comments.`
+}
+
+export const SPECIFICS_SYSTEM = 'You are a precise text editor. Reply with JSON only.'
+
+export function specificsUser(p: {
+  jobTitle: string
+  organisation: string
+  patientGroup: string
+  allowedText: string
+  paragraphs: string
+}): string {
+  return `JOB: ${p.jobTitle} at ${p.organisation}. Patient group: ${p.patientGroup}.
+
+Each numbered paragraph below lacks concrete specifics. Rewrite each so it includes one or two measurements with their units (blood pressure in mmHg, pulse and respiratory rate per minute, oxygen saturation in %, temperature in °C, fluids in mL, weight in kg, time in minutes), the named tool or equipment used (for example pulse oximeter, sphygmomanometer, NEWS2 or PEWS chart, fluid balance chart, hoist, call bell, handover sheet, the record system), and the steps of the procedure in order. Use only everyday equipment, measurements and tasks of this job at this band. Do not add venepuncture, cannulation, catheter care, point-of-care testing, ECG or any other procedure that needs training or sign-off unless it appears under ALLOWED. Measurements must make clinical sense for the story and the patient group. Keep the same facts, people, order and outcome. Keep each paragraph within 20% of its current length. Change nothing else.
+
+ALLOWED (the candidate's profile and confirmed duties):
+${p.allowedText}
+
+Return {"edits":[{"paragraph":<number>,"text":"<full paragraph>"}]}
+
+${p.paragraphs}`
+}
+
+export const PREVIOUS_TITLE_SYSTEM = 'You are a precise text editor. Reply with JSON only.'
+
+export function previousTitleUser(p: {
+  employer?: string
+  title: string
+  speciality?: string
+  paragraphs: string
+}): string {
+  const { employer, title, speciality } = p
+  return `The candidate's PREVIOUS workplace${employer ? ` (${employer})` : ''} must be described with the job title "${title}"${speciality ? ` in the speciality "${speciality}"` : ''}.\n\nIn each numbered paragraph below, wherever the previous workplace's job title or role is mentioned, make it read exactly "${title}". If a paragraph describes the previous role without stating a title, add it once, naturally (for example "I worked as a ${title}${employer ? ` at ${employer}` : ''}"). Do not touch the current role. Change nothing else.\n\nReturn {"edits":[{"paragraph":<number>,"text":"<full corrected paragraph>"}]}\n\n${p.paragraphs}`
+}
+
+export const OUTPUT_REMINDER = `\n\n=== OUTPUT REMINDER ===\nReply with the finished statement only. The first word of your reply is the first word of the statement, followed by ===NOTES===. Write no comments, issues or explanations. Work with the information given, and use the NHS Constitution values if no trust values are stated.`

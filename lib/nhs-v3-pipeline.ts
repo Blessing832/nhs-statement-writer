@@ -20,7 +20,7 @@ const WORD_COUNT_MIN = 600
 const WORD_COUNT_MAX = 1400
 const MAX_PATCHED_PARAGRAPHS = 6
 
-const PATCH_SYSTEM = `You repair an NHS supporting statement so that specific person specification criteria are properly evidenced. You are given the statement as numbered paragraphs, the criteria that are missing or weak, and the candidate's real facts.
+export const PATCH_SYSTEM = `You repair an NHS supporting statement so that specific person specification criteria are properly evidenced. You are given the statement as numbered paragraphs, the criteria that are missing or weak, and the candidate's real facts.
 
 RULES
 - Where CANDIDATE FACTS contain a real event or duty that evidences a criterion, use it. Where they do not, write a realistic, detailed scenario suited to the role and setting the candidate has worked in. Do not change the candidate's employers, qualifications or registration.
