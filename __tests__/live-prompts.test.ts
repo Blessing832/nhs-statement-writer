@@ -48,3 +48,20 @@ describe('voice rule', () => {
     expect(sections.find(s => s.id === 'writer')!.text).toContain('EVIDENCE DOCUMENTS')
   })
 })
+
+import { cutToWordLimit } from '../lib/claude'
+describe('150 word question answers', () => {
+  it('tells the writer the limit and shows it in admin', () => {
+    expect(getEnglandWalesQuestionsPrompt()).toContain('150 words at most')
+    expect(getLivePrompts().sections.some(s => s.id === 'question-shorten')).toBe(true)
+  })
+  it('cuts an over-long answer back to whole sentences within the limit', () => {
+    const body = Array.from({ length: 40 }, (_, i) => `I checked patient number ${i + 1} on the ward today.`).join(' ')
+    const out = cutToWordLimit(body, 150)
+    expect(out.split(/\s+/).length).toBeLessThanOrEqual(150)
+    expect(out.endsWith('.')).toBe(true)
+  })
+  it('leaves a short answer alone', () => {
+    expect(cutToWordLimit('I helped a patient.', 150)).toBe('I helped a patient.')
+  })
+})

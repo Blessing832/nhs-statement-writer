@@ -2,6 +2,9 @@
 // lib/claude.ts builds its requests from these functions and the admin "Live prompts"
 // page prints them, so the text you read in admin is always the text that is sent.
 
+// The most words allowed in the answer to each specific application question.
+export const ANSWER_WORD_LIMIT = 150
+
 export const WORD_FILTER_SYSTEM =
   'You are a precise text editor. You make a statement read like a real healthcare worker wrote it.'
 
@@ -16,7 +19,13 @@ export function trimUser(wordLimit: number, keepLine: string, para: string): str
   return `Rewrite this paragraph in at most ${wordLimit} words.${keepLine} Keep the facts. Cut adjectives and repetition. Return only the rewritten paragraph.\n\n${para}`
 }
 
-export const QUESTION_REPAIR_SUFFIX = `\n\nYou are now repairing ONE answer that left out some requirements. Return the complete corrected answer, starting with its "Question N:" heading line, and nothing else. Keep what already works. For each missing requirement add one plain sentence, using its own key words: a real example from CANDIDATE if there is one, otherwise the closest real duty, or a short willingness-to-learn sentence for a skill or qualification the candidate has not listed. Invent nothing.`
+export const QUESTION_SHORTEN_SYSTEM = 'You are a precise text editor. Return only the shortened answer, starting with its "Question N:" heading line, and nothing else.'
+
+export function questionShortenUser(limit: number, requirements: string[], answer: string): string {
+  return `Shorten this answer to at most ${limit} words, not counting the heading line. Keep the facts, the first person voice and plain British English. Keep a plain mention, using its own key words, of every requirement below. Cut adjectives, repetition and any reflection that is not needed. Keep the two short paragraphs if there are two.\n\nREQUIREMENTS\n${requirements.map((r, k) => `R${k + 1}. ${r}`).join('\n')}\n\nANSWER\n${answer}`
+}
+
+export const QUESTION_REPAIR_SUFFIX = `\n\nYou are now repairing ONE answer that left out some requirements. Return the complete corrected answer, starting with its "Question N:" heading line, and nothing else. Keep what already works. For each missing requirement add one plain sentence, using its own key words: a real example from CANDIDATE if there is one, otherwise the closest real duty, or a short willingness-to-learn sentence for a skill or qualification the candidate has not listed. Invent nothing. The whole answer must be 150 words or fewer, not counting the heading line.`
 
 export const DUTIES_SYSTEM =
   'You write the "previous role duties" list for an NHS job application. Reply with JSON only.'

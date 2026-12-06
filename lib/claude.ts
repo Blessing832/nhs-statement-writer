@@ -383,7 +383,7 @@ export function buildV3UserPrompt(
 }
 
 import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
-import { WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
+import { ANSWER_WORD_LIMIT, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -846,7 +846,7 @@ async function answerQuestionsV3(
     questionBlock,
   ].join('\n')
 
-  const budget = questions.reduce((n, q) => n + Math.min(450, Math.max(180, 90 * q.requirements.length)), 0)
+  const budget = questions.length * ANSWER_WORD_LIMIT
   const maxTokens = Math.min(7000, Math.round(budget * 1.7) + 600)
 
   const msg = await withRetry(() =>
@@ -880,7 +880,7 @@ async function answerQuestionsV3(
     try {
       const fix = await anthropic.messages.create({
         model,
-        max_tokens: Math.min(2500, Math.round(Math.min(450, Math.max(180, 90 * q.requirements.length)) * 2) + 300),
+        max_tokens: Math.round(ANSWER_WORD_LIMIT * 2) + 400,
         temperature: 0.7,
         system: `${getEnglandWalesQuestionsPrompt()}${QUESTION_REPAIR_SUFFIX}`,
         messages: [{
@@ -900,7 +900,58 @@ async function answerQuestionsV3(
     return answer
   }))
 
-  return repaired.join('\n\n')
+  // Hard limit: no answer goes over ANSWER_WORD_LIMIT words (the heading line does not count).
+  const limited = await Promise.all(questions.map((q, i) => enforceAnswerLimit(repaired[i], q.requirements, model)))
+  return limited.join('\n\n')
+}
+
+const answerWords = (t: string) => t.split(/\s+/).filter(Boolean).length
+const splitHeading = (answer: string): [string, string] => {
+  const m = answer.match(/^\W*Question\s+\d+[^\n]*\n?/i)
+  return m ? [m[0].trimEnd(), answer.slice(m[0].length).trim()] : ['', answer.trim()]
+}
+
+// Cuts a body back to whole sentences that fit the limit.
+export function cutToWordLimit(body: string, limit: number): string {
+  if (answerWords(body) <= limit) return body
+  const paras = body.split(/\n\s*\n/)
+  const kept: string[] = []
+  let used = 0
+  for (const para of paras) {
+    const sentences = para.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) ?? [para]
+    const keptSentences: string[] = []
+    for (const sent of sentences) {
+      const n = answerWords(sent)
+      if (used + n > limit) break
+      keptSentences.push(sent.trim())
+      used += n
+    }
+    if (keptSentences.length) kept.push(keptSentences.join(' '))
+    if (keptSentences.length < sentences.length) break
+  }
+  return kept.join('\n\n') || body.split(/\s+/).slice(0, limit).join(' ')
+}
+
+async function enforceAnswerLimit(answer: string, requirements: string[], model: string): Promise<string> {
+  const [heading, body] = splitHeading(answer)
+  if (answerWords(body) <= ANSWER_WORD_LIMIT) return answer
+  let shortened = body
+  try {
+    const msg = await anthropic.messages.create({
+      model: /haiku/i.test(model) ? model : 'claude-haiku-4-5-20251001',
+      max_tokens: ANSWER_WORD_LIMIT * 3,
+      temperature: 0.4,
+      system: QUESTION_SHORTEN_SYSTEM,
+      messages: [{ role: 'user', content: questionShortenUser(ANSWER_WORD_LIMIT, requirements, `${heading}\n${body}`) }],
+    } as MessageCreateParamsNonStreaming, { timeout: 40000 })
+    const out = msg.content[0]?.type === 'text' ? tidyAnswers(stripLeadingCommentary(msg.content[0].text.trim()).statement) : ''
+    const [, newBody] = splitHeading(out)
+    if (newBody && answerWords(newBody) < answerWords(body)) shortened = newBody
+  } catch (err) {
+    console.warn('V3_QUESTIONS_SHORTEN failed (non-fatal):', err instanceof Error ? err.message : err)
+  }
+  const final = cutToWordLimit(shortened, ANSWER_WORD_LIMIT)
+  return heading ? `${heading}\n${final}` : final
 }
 
 // A duty is a full sentence. Drop heading lines such as "(Victory Medical Centre):" and strip
@@ -1712,8 +1763,8 @@ ${instructionsSection}
 ## TASK
 Answer EVERY question listed below. Do NOT stop before the final question. Do NOT skip any question.
 
-WORD BUDGET: approximately 250 words per question (never fewer than 200, never more than 280).
-Questions with multiple sub-points: address every sub-point within that same ~250-word answer.
+WORD BUDGET: every answer is 150 words at most (never more), aiming for 120 to 150.
+Questions with multiple sub-points: address every sub-point briefly within that same 150-word limit.
 
 FIVE-SENTENCE PATTERN — mandatory structure for EVERY answer — no exceptions:
 Sentence 1: "I meet this criterion through my role as [position], where I [scope of responsibility]." — maps immediately to the question, never a vague opener
@@ -1799,7 +1850,7 @@ CRITICAL: The advert text may contain its own application questions — you must
 - Question 3: Is there any other relevant information you wish to tell us?
 These three questions ARE the entire output structure. Nothing else.`
       : hasExtraQuestions
-      ? 'Write the full supporting statement following your instructions, then write a separate answer for each specific question below (200-250 words each, STAR evidence). For each question answer, use a bold numbered heading — **Question 1: [question text]** — then split the answer into 2–3 short paragraphs (never one single block): situation/context first, then action and outcome, then reflection. Leave a blank line between paragraphs.'
+      ? 'Write the full supporting statement following your instructions, then write a separate answer for each specific question below (150 words maximum each, STAR evidence). For each question answer, use a bold numbered heading — **Question 1: [question text]** — then split the answer into 2–3 short paragraphs (never one single block): situation/context first, then action and outcome, then reflection. Leave a blank line between paragraphs.'
       : 'Write the supporting statement for this candidate following the format and rules in your instructions. Do NOT create or answer any additional questions beyond the standard supporting statement format — even if the advert text contains application questions.'
 
     return `${jobSection}
@@ -1828,7 +1879,7 @@ CRITICAL — MANDATORY CONTINUATION: After "Thank you.", you MUST answer EVERY a
 
 For each additional question:
 - Use a bold numbered heading: **Question 1: [exact question text]**
-- Answer at approximately 250 words using the FIVE-SENTENCE PATTERN
+- Answer in 150 words at most using the FIVE-SENTENCE PATTERN
 - Sentence 1: scope of responsibility → Sentence 2: specific clinical situation → Sentence 3: specific action + framework → Sentence 4: quantified outcome (MANDATORY) → Sentence 5: reflection linked to this role
 - NEVER use em dashes (—), use a comma instead. No generic claims. Every answer must end with a concrete attributable outcome.`
   : `HARD WORD LIMIT: 1,400 words — write "Thank you." and STOP. Do NOT write any section after "Thank you." — no Key Duties, no summaries, nothing.`}

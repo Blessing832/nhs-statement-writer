@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
   // Which AI engine answers this request (Claude by default). Mistral needs a key on the server.
   const chosenProvider = parseProvider(aiProvider)
   if (chosenProvider === 'mistral' && !mistralConfigured()) {
-    return NextResponse.json({ error: 'Mistral is not set up yet. Please choose Claude under AI engine.' }, { status: 400 })
+    return NextResponse.json({ error: 'Misty is not set up yet. Please choose Opic under Writer option.' }, { status: 400 })
   }
   selectProvider(chosenProvider)
   const previousRoleLine = `PREVIOUS ROLE FOR THIS APPLICATION: describe the candidate's previous workplace (the "Previous" entry in Work history) with the job title "${prevTitle}"${prevSpeciality ? ` in the speciality "${prevSpeciality}"` : ''}. Set the examples there${prevSpeciality ? ' to evidence this speciality' : ' in the speciality of the advertised role'}. Keep the employer name and dates as given, and do not change the current role.`

@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
 
   const chosenProvider = parseProvider(aiProvider)
   if (chosenProvider === 'mistral' && !mistralConfigured()) {
-    return NextResponse.json({ error: 'Mistral is not set up yet. Please choose Claude under AI engine.' }, { status: 400 })
+    return NextResponse.json({ error: 'Misty is not set up yet. Please choose Opic under Writer option.' }, { status: 400 })
   }
   selectProvider(chosenProvider)
 

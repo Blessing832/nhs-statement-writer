@@ -1,4 +1,5 @@
 import { SHARED_ACCURACY_RULES } from './shared-rules'
+import { ANSWER_WORD_LIMIT } from '../prompt-templates'
 
 export function getEnglandWalesQuestionsPrompt(): string {
   return `You write the answers to the specific questions on an NHS job application form, as the candidate, in first person.
@@ -39,7 +40,7 @@ WRITING LIKE A PERSON
 - Spell course, system and organisation names exactly as written in CANDIDATE.
 
 LENGTH
-About 90 words per requirement. At least 180 and at most 450 words per question. Write 2 to 4 short paragraphs. Never one block.
+Every answer is ${ANSWER_WORD_LIMIT} words at most, not counting its heading line. Aim for 120 to ${ANSWER_WORD_LIMIT}. Never go over, even when a question has many requirements: name each one in a short plain phrase and let one example cover several. Write 1 to 2 short paragraphs. Never one block.
 
 FORMAT
 For each question write a heading line exactly like:
