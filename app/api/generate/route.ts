@@ -117,6 +117,7 @@ export async function POST(req: NextRequest) {
 
   // Documents uploaded on the candidate's profile (band evidence, certificates). Names are removed.
   client.evidence_text = await loadEvidenceText(client.id, client.full_name)
+  console.log(`EVIDENCE_LOADED client=${client.id} chars=${client.evidence_text.length}`)
 
   const now = new Date()
   const subEnd = new Date(client.subscription_end)

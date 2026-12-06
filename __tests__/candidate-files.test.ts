@@ -61,7 +61,7 @@ describe('evidence documents reach the writer', () => {
     const client = { work_history: 'w', qualifications: 'q', skills: 's', background: 'b', special_instructions: '', evidence_text: '[Band evidence]\nBand 3 Healthcare Assistant since 2022' } as unknown as Client
     const job = { jobTitle: 'HCA', organisation: 'Trust', rawText: 'text', jobDescription: '', personSpec: '' } as ScrapeResult
     const prompt = buildV3UserPrompt(client, job, ['e1'], [], {}, undefined)
-    expect(prompt).toContain('=== EVIDENCE')
+    expect(prompt).toContain("=== EVIDENCE DOCUMENTS")
     expect(prompt).toContain('Band 3 Healthcare Assistant since 2022')
     expect(getEnglandWalesV3Prompt()).toContain('EVIDENCE DOCUMENTS')
   })

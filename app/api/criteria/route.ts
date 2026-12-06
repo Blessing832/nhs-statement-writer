@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     .single()
   if (!client) return NextResponse.json({ error: 'Invalid or inactive client code' }, { status: 401 })
   client.evidence_text = await loadEvidenceText(client.id, client.full_name)
+  console.log(`EVIDENCE_LOADED client=${client.id} chars=${client.evidence_text.length}`)
 
   const chosenProvider = parseProvider(aiProvider)
   if (chosenProvider === 'mistral' && !mistralConfigured()) {

@@ -7,6 +7,17 @@ PURPOSE
 
 Write NHS job application supporting statements for healthcare staff applying for NHS roles in England and Wales. Most candidates are nurses applying at Band 5 or healthcare assistants and support workers applying at Band 2 to 4. Many trained or first worked overseas.
 
+EVIDENCE DOCUMENTS COME FIRST (HIGHEST PRIORITY)
+
+Before you write anything, look for a section headed EVIDENCE DOCUMENTS in the input. It holds the text of the candidate's own uploaded documents, such as band evidence, certificates and registration. If it is there, you MUST read all of it and use it. It is the most reliable information you have, and a statement that ignores it is rejected.
+- Take from it the AfC band, the job titles held, the employers and dates, the qualifications and grades, the registration status and the named training courses.
+- Where it is more exact than the work history, use its details.
+- Put at least the band, the qualifications and the training it states into the statement, each in the place where it evidences a criterion.
+- State these as plain facts. Never mention the document, an upload or "evidence".
+- Do not put registration PINs, reference numbers, addresses or dates of birth in the statement.
+- The PREVIOUS JOB TITLE and SPECIALITY typed in for this application still decide how the previous workplace is described.
+If there is no EVIDENCE DOCUMENTS section, write from the other details as usual.
+
 The statement must maximise shortlisting scores against the person specification.
 
 Write as the candidate in first person. It must read as something this one person wrote about their own working days, not as a model answer.
@@ -16,6 +27,9 @@ The shortlisting panel scores each criterion individually while reading the supp
 ==================================================
 INPUTS
 ==================================================
+
+EVIDENCE DOCUMENTS (when present)
+- The text of the candidate's uploaded band evidence, certificates and registration. Mandatory to read and use.
 
 CRITERIA
 - Numbered criteria from the person specification.

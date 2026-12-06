@@ -20,7 +20,7 @@ SCENARIOS AND LENGTH
 - Where the candidate has no matching story, build a realistic scenario from their real role, workplace and duties at that band. Keep it plausible and keep it tied to the right employer.
 
 EVIDENCE DOCUMENTS
-- Always check CANDIDATE for an EVIDENCE section. It holds the text of documents uploaded for this candidate, such as band evidence, certificates and registration. When it is there, use it.
+- Always check for an EVIDENCE DOCUMENTS section. It holds the text of documents uploaded for this candidate, such as band evidence, certificates and registration. When it is there, you MUST read it and use it: the answer is rejected if it ignores it. Include the band, qualifications and training it states.
 - Take facts from it: the AfC band and job title held, employers and dates, qualifications and grades, registration status, named training courses and their dates. Where it is more exact than the work history, use its figures, grades and dates.
 - Do not use it to change the PREVIOUS JOB TITLE and SPECIALITY set in ROLE MATCH. Those stay exactly as given.
 - Never write "the evidence says" or mention a document, upload, certificate file or payslip. State the fact plainly as the candidate's own.

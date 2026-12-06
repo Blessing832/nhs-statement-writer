@@ -315,7 +315,6 @@ export function buildV3UserPrompt(
     `Background: ${client.background || ''}`,
   ]
   if (client.special_instructions) candidateLines.push(client.special_instructions)
-  if (client.evidence_text) candidateLines.push(`\n=== EVIDENCE (documents uploaded for this candidate) ===\n${client.evidence_text}`)
   if (options.specificQuestions && options.applicationMode === 'statement-questions') {
     candidateLines.push(`\nApplication Questions:\n${options.specificQuestions}`)
   }
@@ -380,6 +379,12 @@ export function buildV3UserPrompt(
     '',
     trustBlock,
     '',
+    ...(client.evidence_text ? [[
+      '=== EVIDENCE DOCUMENTS (MANDATORY: READ AND USE) ===',
+      'These are the candidate\'s own uploaded documents (band evidence, certificates, registration). They are the most reliable facts you have. Use them in the statement: the band and job title held, employers and dates, qualifications and grades, registration status, named training. Where they are more exact than the Work history, use them.',
+      client.evidence_text,
+      '=== END OF EVIDENCE DOCUMENTS ===',
+    ].join('\n'), ''] : []),
     candidateLines.join('\n'),
     '',
     momentsBlock,
@@ -389,6 +394,7 @@ export function buildV3UserPrompt(
     instructionLines.join('\n'),
     '',
     budgetLines.join('\n'),
+    ...(client.evidence_text ? ['', 'REMINDER: the EVIDENCE DOCUMENTS section above is mandatory. Use its facts (band, job titles, employers, dates, qualifications, training) in the statement. A statement that ignores it is rejected.'] : []),
   ].join('\n')
 }
 
@@ -755,7 +761,7 @@ function candidateBlockForQuestions(client: Client): string {
     `Skills: ${client.skills || ''}`,
     `Background: ${client.background || ''}`,
     client.special_instructions || '',
-    client.evidence_text ? `EVIDENCE (documents uploaded for this candidate):\n${client.evidence_text}` : '',
+    client.evidence_text ? `EVIDENCE DOCUMENTS (MANDATORY: READ AND USE. The candidate's own uploaded band evidence and certificates; use their facts in the answers):\n${client.evidence_text}` : '',
     `Difficult situation: ${client.q_difficult_situation || '(not provided)'}`,
     `Proudest moment: ${client.q_proudest_moment || '(not provided)'}`,
     `What colleagues say: ${client.q_colleagues_say || '(not provided)'}`,
