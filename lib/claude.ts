@@ -903,6 +903,9 @@ async function answerQuestionsV3(
     return text
   }
 
+  // A model may leave a heading out. Give every answer its own heading line so it can be checked and shown.
+  blocks.forEach((b, i) => { if (!/^\W*Question\s+\d+/i.test(b)) blocks[i] = `${questionHeading(questions[i])}\n${b}` })
+
   // Every requirement must be findable in its answer; repair any answer that skips one.
   const repaired = await Promise.all(questions.map(async (q, i) => {
     const answer = blocks[i]

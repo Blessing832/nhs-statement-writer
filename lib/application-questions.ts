@@ -65,11 +65,16 @@ export function splitAnswers(text: string, expected: number): string[] | null {
   const marks: { n: number; index: number }[] = []
   let m: RegExpExecArray | null
   while ((m = re.exec(text)) !== null) marks.push({ n: Number(m[1]), index: m.index })
-  if (marks.length !== expected) return null
+  if (marks.length === 0 && expected === 1 && text.trim()) return [text.trim()]
+  // Keep the first heading for each question number; a repeated or stray heading stays inside its answer.
+  const firsts: { n: number; index: number }[] = []
+  for (const mk of marks) if (mk.n >= 1 && mk.n <= expected && !firsts.some(f => f.n === mk.n)) firsts.push(mk)
+  if (firsts.length !== expected) return null
+  firsts.sort((a, b) => a.index - b.index)
   const blocks: string[] = new Array(expected).fill('')
-  marks.forEach((mk, i) => {
-    const end = i + 1 < marks.length ? marks[i + 1].index : text.length
-    if (mk.n >= 1 && mk.n <= expected) blocks[mk.n - 1] = text.slice(mk.index, end).trim()
+  firsts.forEach((mk, i) => {
+    const end = i + 1 < firsts.length ? firsts[i + 1].index : text.length
+    blocks[mk.n - 1] = text.slice(mk.index, end).trim()
   })
   return blocks.every(Boolean) ? blocks : null
 }

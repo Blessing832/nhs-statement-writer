@@ -87,3 +87,20 @@ describe('longer statements and 400 word answers for many points', () => {
     expect(sections.find(s => s.id === 'request')!.text).toMatch(/MINIMUM: \d[\d,]* words/)
   })
 })
+
+import { splitAnswers } from '../lib/application-questions'
+describe('splitting question answers', () => {
+  it('accepts a single answer with no heading', () => {
+    expect(splitAnswers('I worked in a team on the ward.', 1)).toEqual(['I worked in a team on the ward.'])
+  })
+  it('splits two answers by heading and ignores a repeated heading', () => {
+    const t = 'Question 1: Team\nAnswer one.\n\nQuestion 2: Why\nAnswer two.\n\nQuestion 2: Why again\nMore.'
+    const out = splitAnswers(t, 2)!
+    expect(out).toHaveLength(2)
+    expect(out[0]).toContain('Answer one.')
+    expect(out[1]).toContain('More.')
+  })
+  it('still refuses when a question is missing', () => {
+    expect(splitAnswers('Question 1: Team\nOnly one.', 2)).toBeNull()
+  })
+})

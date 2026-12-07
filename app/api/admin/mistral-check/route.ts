@@ -125,8 +125,61 @@ async function pipelineTest() {
   }
 }
 
+// The same real writing request sent to several Mistral models at once, to see which is fast enough and writes well.
+async function compareModels() {
+  const key = process.env.MISTRAL_API_KEY as string
+  const base = (process.env.MISTRAL_BASE_URL || 'https://api.mistral.ai').replace(/\/$/, '')
+  const client = {
+    work_history: 'Current: Healthcare Assistant, Band 3, Acute Medical Ward, Example NHS Trust, March 2022 to present. Previous: Care Assistant, Meadow Care Home, 2019 to 2022.',
+    qualifications: 'Level 2 Diploma in Care. Care Certificate. Basic Life Support. Manual Handling.',
+    skills: 'Observations, NEWS2, fluid balance charts, patient hygiene care, handovers.', background: 'Wants to move into an emergency department.',
+    special_instructions: '', q_difficult_situation: '', q_proudest_moment: '', q_colleagues_say: '', q_skills_equipment: '', q_why_trust: '',
+  } as unknown as Client
+  const job = { jobTitle: 'Healthcare Assistant', organisation: 'Example NHS Foundation Trust', jobDescription: '', personSpec: '',
+    rawText: 'Band 3 Healthcare Assistant, Emergency Department. Essential: Level 2 Diploma in Care or equivalent; experience of taking observations; good communication skills; able to work as part of a team; willingness to work shifts. Desirable: experience in an acute setting.' } as ScrapeResult
+  const request = buildV3UserPrompt(client, job, ['Level 2 Diploma in Care or equivalent', 'Experience of taking observations', 'Good communication skills', 'Able to work as part of a team', 'Willingness to work shifts'], ['Experience in an acute setting'], { previousJobTitle: 'Care Assistant', style: '1' }, undefined)
+  const system = getEnglandWalesV3Prompt()
+
+  const models = Array.from(new Set([process.env.MISTRAL_WRITER_MODEL || 'mistral-large-latest', 'mistral-medium-latest', 'mistral-small-latest']))
+  const one = async (model: string) => {
+    const t = Date.now()
+    const send = async (withEffort: boolean) => {
+      const effort = withEffort ? mistralReasoningFor(model) : null
+      return fetch(`${base}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model, max_tokens: 16384, temperature: 1.0, ...(effort ? { reasoning_effort: effort } : {}), messages: [{ role: 'system', content: system }, { role: 'user', content: request }] }),
+        signal: AbortSignal.timeout(250000),
+      })
+    }
+    try {
+      let res = await send(true)
+      if (res.status === 400 || res.status === 422) res = await send(false)
+      const raw = await res.text()
+      if (!res.ok) return { model, ok: false, seconds: Math.round((Date.now() - t) / 100) / 10, error: raw.slice(0, 250) }
+      const j = JSON.parse(raw)
+      const c = j.choices?.[0]?.message?.content
+      const text = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x: { type?: string }) => x.type === 'text').map((x: { text?: string }) => x.text ?? '').join('') : ''
+      return {
+        model, ok: text.trim().length > 0, seconds: Math.round((Date.now() - t) / 100) / 10,
+        words: text.split(/\s+/).filter(Boolean).length, outputTokens: j.usage?.completion_tokens, finish: j.choices?.[0]?.finish_reason,
+        thinking: Array.isArray(c) && c.some((x: { type?: string }) => x.type === 'thinking'),
+        start: text.slice(0, 160),
+      }
+    } catch (e) {
+      return { model, ok: false, seconds: Math.round((Date.now() - t) / 100) / 10, error: e instanceof Error ? e.message.slice(0, 250) : 'failed' }
+    }
+  }
+  const results = await Promise.all(models.map(one))
+  return { ok: results.some(r => r.ok), summary: 'Same writing request sent to each model at once. Pick one that finishes in well under 60 seconds and writes about 1,300 words.', results }
+}
+
 export async function POST(req: NextRequest) {
   if (!verifyAdminToken(req)) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
+  if (new URL(req.url).searchParams.get('full') === '3') {
+    if (!process.env.MISTRAL_API_KEY) return NextResponse.json({ ok: false, summary: 'MISTRAL_API_KEY is not set on the server.', checks: [] })
+    return NextResponse.json(await compareModels())
+  }
   if (new URL(req.url).searchParams.get('full') === '2') {
     if (!process.env.MISTRAL_API_KEY) return NextResponse.json({ ok: false, summary: 'MISTRAL_API_KEY is not set on the server.', checks: [] })
     return NextResponse.json(await pipelineTest())
