@@ -857,7 +857,7 @@ describe('AI engine choice: Claude or Mistral', () => {
   it('reports Mistral errors the way the route already handles API errors', async () => {
     process.env.MISTRAL_API_KEY = 'test-key'
     const realFetch = global.fetch
-    global.fetch = (async () => ({ ok: false, status: 429, text: async () => 'rate limited' })) as unknown as typeof fetch
+    global.fetch = (async () => ({ ok: false, status: 429, headers: { get: () => '0.01' }, text: async () => 'rate limited' })) as unknown as typeof fetch
     llm.selectProvider('mistral')
     const client = llm.createLLM({ messages: { create: async () => ({}) } })
     await expect(client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 5, messages: [{ role: 'user', content: 'x' }] })).rejects.toMatchObject({ status: 429 })

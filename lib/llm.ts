@@ -112,12 +112,33 @@ async function mistralCreate(params: Params, options?: { timeout?: number }): Pr
   const controller = new AbortController()
   const timer = options?.timeout ? setTimeout(() => controller.abort(), options.timeout) : null
   try {
-    const send = (body: Record<string, unknown>) => fetch(`${base}/v1/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    })
+    // Mistral limits requests per second and sometimes answers 429 or 5xx for a moment. The pipeline makes several
+    // calls close together, so a short wait and another try keeps one hiccup from failing the whole statement.
+    const send = async (body: Record<string, unknown>): Promise<Response> => {
+      const started = Date.now()
+      for (let attempt = 0; ; attempt++) {
+        let res: Response | null = null
+        try {
+          res = await fetch(`${base}/v1/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${key}` },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          })
+        } catch (e) {
+          if (e instanceof Error && e.name === 'AbortError') throw e
+          if (attempt >= 3) throw e
+        }
+        const retryable = res === null || res.status === 429 || res.status >= 500
+        if (!retryable || attempt >= 3) {
+          if (res) console.log(`MISTRAL_CALL model=${String(body.model)} status=${res.status} secs=${Math.round((Date.now() - started) / 100) / 10} tries=${attempt + 1}`)
+          return res as Response
+        }
+        const wait = Math.min(10000, Number(res?.headers?.get?.('retry-after')) * 1000 || 1500 * 2 ** attempt)
+        console.warn(`MISTRAL_RETRY status=${res?.status ?? 'network'} attempt=${attempt + 1} wait=${wait}ms`)
+        await new Promise(r => setTimeout(r, wait))
+      }
+    }
     const reqBody = toMistralRequest(params)
     let reqBodyUsed: Record<string, unknown> = reqBody
     let res = await send(reqBody)

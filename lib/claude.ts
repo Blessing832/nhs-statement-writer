@@ -58,6 +58,17 @@ async function callGPT4o(
   }
 }
 
+// Optional polishing steps must never lose a finished statement. If one fails, keep the text as it was.
+async function softStep(label: string, text: string, fn: () => Promise<string>): Promise<string> {
+  try {
+    const out = await fn()
+    return out && out.trim() ? out : text
+  } catch (err) {
+    console.warn(`V3_STEP_SKIPPED ${label}:`, err instanceof Error ? err.message : err)
+    return text
+  }
+}
+
 async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
@@ -1162,6 +1173,9 @@ async function generateParallelV3(
   const generationModel = process.env.GENERATION_MODEL || 'claude-sonnet-4-6'
   const appMode = options.applicationMode ?? 'full'
 
+  const startedAt = Date.now()
+  // Optional steps are skipped once this much time has passed, so a slow writer never runs the request out of time.
+  const timeIsShort = () => Date.now() - startedAt > 200_000
   console.log(`V3_START model=${generationModel} mode=${appMode} rawTextLen=${jobData.rawText?.length ?? 'null'}`)
 
   // ── Story check (warning only — never blocks generation) ───────────────────
@@ -1363,7 +1377,7 @@ async function generateParallelV3(
   {
     const target = targetWordsFor(confirmation ? Object.values(confirmation).filter(v => v.ticked).length : null)
     const wc = countWordsV3(statement)
-    if (options.provider !== 'copilot' && wc >= 300 && wc < Math.round(target * 0.85)) {
+    if (options.provider !== 'copilot' && wc >= 300 && wc < Math.round(target * 0.85) && !timeIsShort()) {
       console.warn(`V3_EXPAND statement is ${wc} words, target ${target}`)
       try {
         const allowedText = [candidateBlockForQuestions(client), ...(confirmed?.duties ?? []).filter(d => d.done).map(d => `- ${d.text}`)].join('\n').slice(0, 9000)
@@ -1423,7 +1437,7 @@ async function generateParallelV3(
   if (!statement) throw new Error(`V3 generation returned empty statement (the AI sent back ${countWordsV3(rawStatementFull)} words${rawStatementFull.trim() ? `, starting: "${rawStatementFull.trim().slice(0, 120).replace(/\s+/g, ' ')}"` : ' of text. The reply was blank'})`)
 
   // ── Paragraph-level word limit enforcement ────────────────────────────────
-  statement = await trimStatementV3(statement, essentialCriteria, desirableCriteria)
+  statement = await softStep('trim', statement, () => trimStatementV3(statement, essentialCriteria, desirableCriteria))
 
   // What the candidate's own profile, ticked criteria and confirmed duties allow the statement to name.
   const allowedText = [
@@ -1439,7 +1453,8 @@ async function generateParallelV3(
   ].filter(Boolean).join('\n')
 
   // ── Measurements, tools and equipment ─────────────────────────────────────
-  statement = await addSpecifics(statement, jobData, allowedText, generationModel)
+  if (!timeIsShort()) statement = await softStep('specifics', statement, () => addSpecifics(statement, jobData, allowedText, generationModel))
+  else console.warn('V3_STEP_SKIPPED specifics (time)')
 
   // ── V3 flag-mode word filter ───────────────────────────────────────────────
   const preFilterStatement = statement
@@ -1456,7 +1471,7 @@ async function generateParallelV3(
     }
     statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, filterCtx)
     // A second pass catches anything the first rewrite left or introduced; it costs nothing when nothing is flagged.
-    statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, filterCtx)
+    if (!timeIsShort()) statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, filterCtx)
   } catch (err) {
     console.warn('V3 word filter failed (non-fatal):', err)
   }
@@ -1464,13 +1479,13 @@ async function generateParallelV3(
   // Second trim pass if filter changed word count significantly
   const filterChangedWords = Math.abs(countWordsV3(statement) - countWordsV3(preFilterStatement)) > 5
   if (filterChangedWords) {
-    statement = await trimStatementV3(statement, essentialCriteria, desirableCriteria)
+    statement = await softStep('trim2', statement, () => trimStatementV3(statement, essentialCriteria, desirableCriteria))
   }
 
   // ── Name / placeholder check ───────────────────────────────────────────────
-  statement = await varyParagraphLengths(statement, essentialCriteria, desirableCriteria)
+  statement = await softStep('vary', statement, () => varyParagraphLengths(statement, essentialCriteria, desirableCriteria))
   statement = await cleanNameFromStatementV3(statement, client.full_name)
-  statement = await ensurePreviousTitle(statement, client, options.previousJobTitle, options.previousSpeciality, generationModel)
+  statement = await softStep('previous-title', statement, () => ensurePreviousTitle(statement, client, options.previousJobTitle, options.previousSpeciality, generationModel))
   statement = cleanPunctuation(statement)
 
   statement = fixKnownSpellings(statement)
