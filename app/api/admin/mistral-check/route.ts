@@ -97,6 +97,8 @@ async function pipelineTest() {
       applicationMode: 'statement-questions',
       specificQuestions: '1. Tell us about a time you worked as part of a team and what you learned.\n2. Why do you want to work in the emergency department?',
       previousJobTitle: 'Care Assistant', previousSpeciality: 'Emergency care', style: '1',
+      // A made-up advert has no web address to tell the country from, so say it outright.
+      regionOverride: 'england-wales',
     })
     const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Still running after 270 seconds. The host cuts requests off at about 300, so this is too slow.')), 270000))
     const g = await Promise.race([run, timeout])
@@ -118,6 +120,7 @@ async function pipelineTest() {
     summary: result.error ? `Failed after ${total}s: ${result.error}` : `Finished in ${total}s (limit about 300s).${result.checkerError ? ` The checker failed: ${result.checkerError}` : ''}`,
     totalSeconds: total,
     result,
+    note: 'Do not write any other statement while this test runs: lines from other people\'s runs on the server would be mixed into the step list.',
     steps: lines.slice(0, 80),
   }
 }
