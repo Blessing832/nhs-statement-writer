@@ -23,6 +23,9 @@ PARAGRAPHS AND SENTENCES
 - Do not write "e.g.", and do not put figures in brackets. Write the figures inside the sentence.
 - Give no two paragraphs the same shape. At most two paragraphs may end with the candidate reporting to a senior colleague.
 - Keep the tasks within the band. For an assistant or support role show the checks made and the escalation to the registered colleague. Do not show independent clinical judgement, result authorisation or specialist analyser work that belongs to a registered scientist or nurse.
+- Name only the tools and systems that belong to the setting of the scenario. A laboratory uses pipettes, centrifuges, analysers, request forms and the laboratory system. A ward uses NEWS2 charts, fluid balance charts and the record system. Never borrow a tool from another setting.
+- Never end a paragraph, or add a sentence, that says what the example shows ("This showed my ability to...", "...showing my attention to detail"). Never add a sentence that only states a skill ("I have experience of...", "I used spreadsheets and databases") with no moment behind it: give the moment inside a scenario or leave it out.
+- A qualification is presented as meeting a criterion only when it is in the same field as the criterion. A Health and Social Care diploma does not meet a science NVQ. In that case write "I am willing to work towards" the exact wording, and name the qualification the candidate does hold separately and once.
 - Never write a sentence about a belief or a trait, such as "Respect has guided my practice" or "my diplomatic approach kept working relationships smooth". Show the moment instead.
 
 SCENARIOS AND LENGTH

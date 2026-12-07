@@ -173,3 +173,11 @@ export function criteriaMissingExactWording(statement: string, criteria: string[
   const body = normWording(statement)
   return criteria.filter(c => !body.includes(normWording(c)))
 }
+
+// Counts the figures in a text (times, readings, counts, quantities). Years, bands and levels do not count.
+export function countFigures(text: string): number {
+  const cleaned = text
+    .replace(/\b(?:band|level|year|nvq|gcse|news|pews|stage)\s*\d+[a-c]?\b/gi, ' ')
+    .replace(/\b(?:19|20)\d{2}\b/g, ' ')
+  return (cleaned.match(/\d+(?:[.,:]\d+)*/g) ?? []).length
+}

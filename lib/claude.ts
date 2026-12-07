@@ -417,8 +417,8 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
-import { EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
+import { countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -466,6 +466,8 @@ export const V3_TELL_DESCRIPTIONS: Record<string, string> = {
   'trust-praise': 'praise of the Trust (replace it with one plain fact from the advert or a personal reason)',
   'form-line': 'a form-style line (write a plain sentence such as "I hold a Level 3 Diploma in Health and Social Care.")',
   'triple-list': 'a list of three qualities (name two things, or one with a fact)',
+  'ability-ending': 'a sentence telling the reader what the example shows about the candidate (delete it and end the paragraph on what happened)',
+  'trait-claim': 'a trait claim ("my flexibility allowed..."); replace it with one short moment that shows it, or cut it',
   'claim-phrase': 'a claim stated as a habit (replace it with what the candidate did in one real situation)',
   'claim-ending': 'a sentence that states what the approach "ensures" or "means" (end on what happened instead)',
   'gcse-credit': 'a GCSE graded "Credit" (GCSEs are graded 9 to 1 or A* to G; name the country and system for an equivalent)',
@@ -1103,6 +1105,42 @@ async function varyParagraphLengths(statement: string, essential: string[], desi
   return next.join('\n\n')
 }
 
+// Too many figures make a statement read like a lab report. When there are more than 14, the most figure-heavy
+// paragraphs are rewritten to keep one figure each.
+export async function reduceFigures(statement: string, model: string): Promise<string> {
+  if (countFigures(statement) <= 14) return statement
+  const paragraphs = statement.split(/\n\n+/)
+  const heavy = paragraphs
+    .map((p, i) => ({ i, n: isHeadingParagraph(p) ? 0 : countFigures(p) }))
+    .filter(x => x.n >= 3)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 3)
+  if (heavy.length === 0) return statement
+  console.warn(`V3_FIGURES total=${countFigures(statement)} rewriting=${heavy.length}`)
+  const indexes = heavy.map(h => h.i)
+  const msg = await anthropic.messages.create({
+    model,
+    max_tokens: 1800,
+    temperature: 0.3,
+    system: FIGURES_SYSTEM,
+    ...FAST_STEP,
+    messages: [{ role: 'user', content: figuresUser({ paragraphs: indexes.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n') }) }],
+  } as MessageCreateParamsNonStreaming, { timeout: 60000 })
+  const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
+  const json = text.match(/\{[\s\S]*\}/)
+  const edits: Array<{ paragraph?: number; text?: string }> = json ? (JSON.parse(json[0]).edits ?? []) : []
+  const next = [...paragraphs]
+  for (const e of edits) {
+    const i = (e.paragraph ?? 0) - 1
+    const t = tidyAnswers(e.text ?? '')
+    if (!indexes.includes(i) || !t) continue
+    const ratio = t.length / Math.max(1, paragraphs[i].length)
+    if (ratio < 0.7 || ratio > 1.3 || countFigures(t) >= countFigures(paragraphs[i])) continue
+    next[i] = t
+  }
+  return next.join('\n\n')
+}
+
 // Education criteria must read exactly as the person specification words them. If any is missing word for word,
 // one quick edit puts the exact wording in the paragraph that states the qualifications.
 export async function ensureEducationWording(
@@ -1556,6 +1594,7 @@ async function generateParallelV3(
   // ── Name / placeholder check ───────────────────────────────────────────────
   statement = await softStep('vary', statement, () => varyParagraphLengths(statement, essentialCriteria, desirableCriteria))
   statement = await cleanNameFromStatementV3(statement, client.full_name)
+  if (!timeIsShort()) statement = await softStep('figures', statement, () => reduceFigures(statement, generationModel))
   statement = await softStep('education-wording', statement, () => ensureEducationWording(
     statement, client,
     [...essentialCriteria, ...desirableCriteria].filter(isEducationCriterion).map(c => ({ wording: c, held: !confirmation || confirmation[c]?.ticked === true })),

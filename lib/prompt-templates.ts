@@ -126,3 +126,13 @@ Return {"edits":[{"paragraph":<number>,"text":"<full corrected paragraph>"}]}
 
 ${p.paragraphs}`
 }
+
+export const FIGURES_SYSTEM = 'You are a precise text editor. Reply with JSON only.'
+
+export function figuresUser(p: { paragraphs: string }): string {
+  return `Each numbered paragraph below has too many figures. Rewrite each so it keeps at most ONE figure, the most natural one (a time, a count or a reading, with its unit), and removes the rest. Say "a few", "several", "the urgent samples", "a short time" or simply leave the detail out. Keep the same people, place, tools, steps in order, outcome and first person voice. Do not add anything new. Do not use brackets. Keep each paragraph within 20% of its current length, but never shorter than 60 words.
+
+Return {"edits":[{"paragraph":<number>,"text":"<full paragraph>"}]}
+
+${p.paragraphs}`
+}

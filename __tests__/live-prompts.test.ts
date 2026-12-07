@@ -151,3 +151,26 @@ describe('education criteria are worded exactly as listed', () => {
     expect(getLivePrompts().sections.find(s => s.id === 'request')!.text).toContain('EDUCATION WORDING')
   })
 })
+
+import { scanBanned } from '../lib/bannedWords'
+describe('claim endings from the sample statement are caught', () => {
+  const words = (s: string) => scanBanned(s, { all: true }).map(h => h.word)
+  it('flags "This showed my ability" endings, trait claims and value claims', () => {
+    expect(words('This scenario shows my ability to prioritise workloads and use initiative.')).toContain('ability-ending')
+    expect(words('I cleaned the bench, showing my attention to detail.')).toContain('ability-ending')
+    expect(words('My flexibility allowed me to adjust to changing priorities.')).toContain('trait-claim')
+    expect(words('Inclusion has been evident in how I adjust my approach.')).toContain('belief-claim')
+    expect(words('The laboratory’s reputation and its links show its value.')).toContain('trust-praise')
+  })
+  it('leaves plain scene sentences alone', () => {
+    expect(words('I centrifuged the blood for ten minutes and stored the serum in the fridge.')).toEqual([])
+    expect(words('The team processed the samples and I entered the results by 10:00.')).toEqual([])
+  })
+})
+
+import { countFigures } from '../lib/sanitize-statement'
+describe('counting figures', () => {
+  it('counts readings and times but not bands, levels or years', () => {
+    expect(countFigures('Band 3, Level 3 Diploma, since 2022. I logged 24 samples by 09:15 and spun them at 3000 rpm for 10 minutes.')).toBe(4)
+  })
+})
