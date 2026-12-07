@@ -59,6 +59,9 @@ async function callGPT4o(
 }
 
 // Optional polishing steps must never lose a finished statement. If one fails, keep the text as it was.
+// Marks a small editing step so Mistral answers it with its quick model (faster and cheaper). Claude ignores it.
+const FAST_STEP = { mistralTier: 'fast' } as object
+
 async function softStep(label: string, text: string, fn: () => Promise<string>): Promise<string> {
   try {
     const out = await fn()
@@ -575,6 +578,7 @@ async function applyV3WordFilter(
     max_tokens: 1500,
     temperature: 0.7,
     system: WORD_FILTER_SYSTEM,
+    ...FAST_STEP,
     messages: [{
       role: 'user',
       content: wordFilterUser(affected.map(([sent, what]) => [sent, [...what]] as [string, string[]])),
@@ -643,6 +647,7 @@ async function rewriteParagraphToLimit(
     max_tokens: 300,
     temperature: 0.7,
     system: TRIM_SYSTEM,
+    ...FAST_STEP,
     messages: [{
       role: 'user',
       content: trimUser(wordLimit, keepLine, para),
@@ -969,6 +974,7 @@ async function enforceAnswerLimit(answer: string, requirements: string[], model:
       max_tokens: limit * 3,
       temperature: 0.4,
       system: QUESTION_SHORTEN_SYSTEM,
+      ...FAST_STEP,
       messages: [{ role: 'user', content: questionShortenUser(limit, requirements, `${heading}\n${body}`) }],
     } as MessageCreateParamsNonStreaming, { timeout: 40000 })
     const out = msg.content[0]?.type === 'text' ? tidyAnswers(stripLeadingCommentary(msg.content[0].text.trim()).statement) : ''
@@ -997,6 +1003,7 @@ async function generatePreviousRoleDuties(client: Client, jobData: ScrapeResult,
     max_tokens: 1800,
     temperature: 0.7,
     system: DUTIES_SYSTEM,
+    ...FAST_STEP,
     messages: [{
       role: 'user',
       content: dutiesUser({ jobTitle: jobData.jobTitle, organisation: jobData.organisation, previousTitle: previousRole?.title || jobData.jobTitle, speciality: previousRole?.speciality, candidateBlock: candidateBlockForQuestions(client) }),
@@ -1036,6 +1043,7 @@ async function addSpecifics(
       max_tokens: 1800,
       temperature: 0.4,
       system: SPECIFICS_SYSTEM,
+    ...FAST_STEP,
       messages: [{
         role: 'user',
         content: specificsUser({ jobTitle: jobData.jobTitle, organisation: jobData.organisation, patientGroup: context.patientGroup, allowedText: allowedText.slice(0, 3000), paragraphs: lacking.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n') }),
@@ -1115,6 +1123,7 @@ export async function ensurePreviousTitle(
       max_tokens: 1500,
       temperature: 0.3,
       system: PREVIOUS_TITLE_SYSTEM,
+    ...FAST_STEP,
       messages: [{
         role: 'user',
         content: previousTitleUser({ employer, title, speciality, paragraphs: indexes.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n') }),
@@ -1175,7 +1184,7 @@ async function generateParallelV3(
 
   const startedAt = Date.now()
   // Optional steps are skipped once this much time has passed, so a slow writer never runs the request out of time.
-  const timeIsShort = () => Date.now() - startedAt > 200_000
+  const timeIsShort = () => Date.now() - startedAt > 150_000
   console.log(`V3_START model=${generationModel} mode=${appMode} rawTextLen=${jobData.rawText?.length ?? 'null'}`)
 
   // ── Story check (warning only — never blocks generation) ───────────────────

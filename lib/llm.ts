@@ -28,13 +28,15 @@ export function mistralConfigured(): boolean {
 
 // Claude model ids map onto Mistral by role: the cheap Haiku steps (reading the advert, checking,
 // trimming) use the fast model, everything else (writing, repairs) uses the writer model.
-export function mistralModelFor(claudeModel: string): string {
+export function mistralModelFor(claudeModel: string, tier?: 'fast'): string {
   const fast = process.env.MISTRAL_FAST_MODEL || 'mistral-small-latest'
   const writer = process.env.MISTRAL_WRITER_MODEL || 'mistral-large-latest'
-  return /haiku/i.test(claudeModel) ? fast : writer
+  return tier === 'fast' || /haiku/i.test(claudeModel) ? fast : writer
 }
 
 type Params = {
+  // Mistral only: use the quick model for a small editing step. Never sent to Claude.
+  mistralTier?: 'fast'
   model: string
   max_tokens: number
   temperature?: number
@@ -65,7 +67,7 @@ export function toMistralRequest(params: Params): Record<string, unknown> {
     else messages.push({ role: m.role === 'assistant' ? 'assistant' : 'user', content: textOf(m.content) })
   }
   const body: Record<string, unknown> = {
-    model: mistralModelFor(params.model),
+    model: mistralModelFor(params.model, params.mistralTier),
     messages,
     // Reasoning models spend part of this limit on hidden thinking, so give them room.
     max_tokens: Math.min(24000, params.max_tokens * 4),
@@ -195,6 +197,12 @@ async function mistralCreate(params: Params, options?: { timeout?: number }): Pr
   }
 }
 
+function withoutTier(params: Params): Params {
+  const { mistralTier, ...rest } = params
+  void mistralTier
+  return rest
+}
+
 // Wraps the real Claude client. Requests go to Mistral when the current request chose it.
 export function createLLM(real: Anthropic): Anthropic {
   const wrapper = {
@@ -202,7 +210,7 @@ export function createLLM(real: Anthropic): Anthropic {
       create: (params: Params, options?: { timeout?: number }) =>
         currentProvider() === 'mistral'
           ? mistralCreate(params, options)
-          : (real.messages.create as unknown as (p: Params, o?: unknown) => Promise<Anthropic.Message>)(params, options),
+          : (real.messages.create as unknown as (p: Params, o?: unknown) => Promise<Anthropic.Message>)(withoutTier(params), options),
     },
   }
   return wrapper as unknown as Anthropic

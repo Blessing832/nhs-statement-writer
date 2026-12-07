@@ -28,3 +28,18 @@ describe('Mistral calls survive a short hiccup', () => {
     f.mockRestore()
   })
 })
+
+describe('quick tier for small editing steps', () => {
+  it('uses the quick Mistral model and never sends the tier to Claude', async () => {
+    const { toMistralRequest } = await import('../lib/llm')
+    const base = { model: 'claude-sonnet-4-6', max_tokens: 100, messages: [{ role: 'user', content: 'x' }] }
+    expect(toMistralRequest({ ...base, mistralTier: 'fast' }).model).toBe('mistral-small-latest')
+    expect(toMistralRequest(base).model).toBe('mistral-large-latest')
+
+    selectProvider('claude')
+    const seen: unknown[] = []
+    const llm = createLLM({ messages: { create: async (p: unknown) => { seen.push(p); return {} } } } as unknown as Anthropic)
+    await llm.messages.create({ ...base, mistralTier: 'fast' } as never)
+    expect(JSON.stringify(seen[0])).not.toContain('mistralTier')
+  })
+})

@@ -719,7 +719,7 @@ function GeneratePage() {
       body: JSON.stringify({ ...body, jobData: scrapeData }),
       signal,
     })
-    const genData = await genRes.json().catch(() => ({ error: 'Server error on generate.' }))
+    const genData = await genRes.json().catch(() => ({ error: 'The writer took too long and the connection was cut off. Please try again, or choose the other writer option.' }))
     if (!genRes.ok) {
       const genErr = typeof genData.error === 'string' ? genData.error : (genData.error?.message || genData.message || '')
       if (genData.storyGate) {

@@ -51,6 +51,7 @@ async function logGenerateError(opts: {
 }
 
 export async function POST(req: NextRequest) {
+  const routeStartedAt = Date.now()
   const {
     client_code,
     vacancy_url,
@@ -350,7 +351,9 @@ export async function POST(req: NextRequest) {
     applicationMode !== 'statement-questions' &&
     pipelineAnalysis &&
     (pipelineAnalysis.essentialCriteria?.length ?? 0) > 0 &&
-    !rewriteInstruction
+    !rewriteInstruction &&
+    // The checker and fixer are a bonus. If writing was slow, skip them so the reply is sent before the host's request time limit.
+    Date.now() - routeStartedAt < 190_000
   ) {
     try {
       const pipeline = pipelineRegion === 'scotland'

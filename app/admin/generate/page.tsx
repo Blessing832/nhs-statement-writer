@@ -340,7 +340,7 @@ function AdminGenerateInner() {
       body: JSON.stringify({ ...body, jobData: scrapeData }),
       signal,
     })
-    const genData = await genRes.json().catch(() => ({ error: 'Server error on generate.' }))
+    const genData = await genRes.json().catch(() => ({ error: 'The writer took too long and the connection was cut off. Please try again, or choose the other writer option.' }))
     if (!genRes.ok) {
       if (genRes.status === 422) {
         setLoading(false)
