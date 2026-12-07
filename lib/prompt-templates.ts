@@ -139,12 +139,18 @@ ${p.paragraphs}`
 
 export const SCENARIO_SYSTEM = 'You write one paragraph for an NHS supporting statement. Reply with JSON only.'
 
-export function scenarioUser(p: { words: number; target: number; criteria: string[]; allowedText: string; statement: string; settingNote: string }): string {
+export function scenarioUser(p: { words: number; target: number; criteria: string[]; allowedText: string; statement: string; settingNote: string; existing?: string[]; jobText?: string }): string {
   return `The statement below is ${p.words} words and the target is about ${p.target}. Write ONE new scenario paragraph of 100 to 125 words, in the first person, to go before the final paragraph.
 
 - Choose the one criterion below that the statement evidences least, and show it as a complete STAR scene: where and when (setting and shift), who was involved, the situation, what the candidate did in order with the tool or equipment used, and what happened.
 - Use only facts, workplaces, duties and qualifications under ALLOWED. ${p.settingNote} Do not invent a system, equipment brand, accreditation or technique. At most one figure.
-- Do not repeat a scene already in the statement. Do not name or summarise the criterion. Do not end on a sentence about what the scene shows. Plain British English, slightly formal.
+- The scene must be a different kind of situation from every scene already in the statement (the openings of those scenes are listed below). If one scene is about meals, observations or a handover, choose something else.\n- Prefer a duty from the job description that the statement does not yet show, as long as ALLOWED supports it. Do not name or summarise the criterion. Do not end on a sentence about what the scene shows. Plain British English, slightly formal.
+
+SCENES ALREADY IN THE STATEMENT (do not repeat their kind of situation):
+${(p.existing ?? ['(none listed)']).map(c => `- ${c}...`).join('\n')}
+
+JOB DESCRIPTION EXTRACT:
+${p.jobText || '(not given)'}
 
 CRITERIA:
 ${p.criteria.map(c => `- ${c}`).join('\n')}

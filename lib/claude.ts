@@ -563,6 +563,16 @@ async function applyV3WordFilter(
   // At most two lists of three in the whole statement.
   for (const s of findTripleLists(sentences)) flag(s, V3_TELL_DESCRIPTIONS['triple-list'])
 
+  // A scenario paragraph ends on what happened, not on what it proves or what it ensured.
+  const SUMMARY_END = /\b(ensur(?:ed|ing)|contribut(?:ed|ing) to|reinforc(?:ed|ing)|helped (?:to )?(?:build|improve|maintain|keep)|noted the importance|highlight(?:ed|ing)|demonstrat(?:ed|ing)|showed|shows|which (?:improved|helped|ensured|built))\b/i
+  const paraBlocks = statement.split(/\n\n+/).map(p => p.trim()).filter(Boolean)
+  paraBlocks.slice(1, -1).forEach(p => {
+    const last = (p.match(/[^.!?]+[.!?]+/g) ?? []).map(x => x.trim()).filter(Boolean).pop()
+    if (last && p.split(/\s+/).length >= 50 && SUMMARY_END.test(last)) {
+      flag(last, V3_TELL_DESCRIPTIONS['ability-ending'])
+    }
+  })
+
   // Only one sentence in the statement may start with an -ing word.
   const NOT_GERUND = /^(during|morning|evening|nursing|something|anything|everything|nothing|following|including|regarding|according|beginning|building|ceiling|training)$/i
   const gerundOpeners = sentences.filter(s => {
@@ -1109,13 +1119,15 @@ async function varyParagraphLengths(statement: string, essential: string[], desi
 // Too many figures make a statement read like a lab report. When there are more than 14, the most figure-heavy
 // paragraphs are rewritten to keep one figure each.
 export async function reduceFigures(statement: string, model: string): Promise<string> {
-  if (countFigures(statement) <= 14) return statement
-  const paragraphs = statement.split(/\n\n+/)
+  const paragraphsForCount = statement.split(/\n\n+/)
+  const anyHeavy = paragraphsForCount.some(p => !isHeadingParagraph(p) && countFigures(p) >= 4)
+  if (countFigures(statement) <= 12 && !anyHeavy) return statement
+  const paragraphs = paragraphsForCount
   const heavy = paragraphs
     .map((p, i) => ({ i, n: isHeadingParagraph(p) ? 0 : countFigures(p) }))
     .filter(x => x.n >= 3)
     .sort((a, b) => b.n - a.n)
-    .slice(0, 3)
+    .slice(0, 4)
   if (heavy.length === 0) return statement
   console.warn(`V3_FIGURES total=${countFigures(statement)} rewriting=${heavy.length}`)
   const indexes = heavy.map(h => h.i)
@@ -1520,7 +1532,7 @@ async function generateParallelV3(
             max_tokens: 900,
             temperature: 0.8,
             system: SCENARIO_SYSTEM,
-            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
+            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, existing: paras.slice(1, -1).map(x => x.split(/\s+/).slice(0, 22).join(' ')), jobText: (jobData.rawText ?? '').slice(0, 3500), settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
           } as MessageCreateParamsNonStreaming, { timeout: 90000 })
         )
         const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''

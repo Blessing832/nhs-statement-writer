@@ -217,3 +217,18 @@ describe('mid-sentence "that" is not an ability ending', () => {
     expect(scanBanned('I logged the run. This ensured the safety of the team.', { all: true }).map(h => h.word)).toContain('ability-ending')
   })
 })
+
+describe('system names, years of experience and repeated scenes', () => {
+  it('the writer is told to keep a system with its own employer and to state years of experience', () => {
+    const w = getEnglandWalesV3Prompt()
+    expect(w).toContain('belongs to the employer it is listed under')
+    expect(w).toContain("number of years' experience")
+    expect(w).toContain('Never repeat a kind of scene')
+    expect(w).toContain('Use British spelling')
+  })
+  it('the extra scenario step sees the existing scenes and the job description', () => {
+    const t = getLivePrompts().sections.find(s => s.id === 'scenario')!.text
+    expect(t).toContain('SCENES ALREADY IN THE STATEMENT')
+    expect(t).toContain('JOB DESCRIPTION EXTRACT')
+  })
+})
