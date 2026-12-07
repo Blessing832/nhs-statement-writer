@@ -541,7 +541,7 @@ When the criteria carry tags, the candidate has ticked the ones they meet themse
 
 Do not list or mention unconfirmed criteria in the notes as failures. A shorter statement that claims only what the candidate confirmed is correct: do not pad.
 
-CONFIRMED DUTIES: these are duties the candidate has done. Use them, in your own words, as the source for the tools, equipment, procedures and measurements you name, wherever they evidence a criterion. Never claim a duty that is not in the list, and never copy a duty word for word. If no duty list is given, use the ordinary duties of the job at that band.
+CONFIRMED DUTIES: these are duties the candidate has done. Use them, in your own words, as the source for the tools, equipment and procedures you name, wherever they evidence a criterion. Never claim a duty that is not in the list, and never copy a duty word for word. If no duty list is given, use the ordinary duties of the job at that band.
 
 If no criterion carries a tag, treat every criterion as CONFIRMED.
 

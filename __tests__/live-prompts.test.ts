@@ -120,3 +120,14 @@ describe('no stray short paragraphs', () => {
     expect(w).toContain('Copy qualification names, grades and subjects exactly')
   })
 })
+
+describe('fewer figures', () => {
+  it('limits figures in the writer prompt and the helper steps', () => {
+    const w = getEnglandWalesV3Prompt()
+    expect(w).toContain('about 10 figures in the whole statement')
+    expect(w).toContain('never give two readings side by side')
+    const { sections } = getLivePrompts()
+    expect(sections.find(s => s.id === 'specifics')!.text).toContain('at most one figure')
+    expect(sections.find(s => s.id === 'expand')!.text).toContain('Do not add figures')
+  })
+})

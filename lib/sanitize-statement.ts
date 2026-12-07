@@ -129,7 +129,7 @@ const TOOL = /\b(chart|oximeter|thermometer|sphygmomanometer|blood pressure (?:m
 export function findParagraphsLackingSpecifics(paragraphs: string[]): number[] {
   const isHeading = (p: string) => p.trim().split(/\s+/).length < 10 && !/[.!?]$/.test(p.trim())
   const content = paragraphs.map((p, i) => ({ p, i })).filter(x => x.p.trim() && !isHeading(x.p))
-  const body = content.slice(1, -3)
+  const body = content.slice(1, -1)
   const out: number[] = []
   for (const { p, i } of body) {
     // the plain qualification lines are not scenes

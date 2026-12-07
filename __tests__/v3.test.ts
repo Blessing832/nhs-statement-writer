@@ -766,7 +766,7 @@ describe('specifics and confirmed duties', () => {
 
   it('has the specifics and confirmed duties rules in the prompts', () => {
     for (const p of [getEnglandWalesV3Prompt(), getEnglandWalesQuestionsPrompt()]) {
-      expect(p).toContain('SPECIFICS: MEASUREMENTS, TOOLS, EQUIPMENT AND PROCEDURES')
+      expect(p).toContain('SPECIFICS: TOOLS, EQUIPMENT AND PROCEDURES, WITH FEW FIGURES')
       expect(p).toContain('mmHg')
       expect(p).toContain('CONFIRMED DUTIES')
     }

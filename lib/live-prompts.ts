@@ -116,7 +116,7 @@ export function getLivePrompts(): { version: { commit: string; message: string }
     section('wordfilter', 'Helper steps', 'Word filter rewrite',
       'Rewrites sentences that still contain a banned or AI-sounding phrase.',
       'Claude: claude-sonnet-4-6', `${WORD_FILTER_SYSTEM}\n\n---\n\n${wordFilterUser([['(a sentence with a problem)', ['(what is wrong with it)']]])}`),
-    section('specifics', 'Helper steps', 'Add measurements, tools and procedures',
+    section('specifics', 'Helper steps', 'Add tools and procedures (few figures)',
       'Rewrites paragraphs that lack concrete detail such as measurements, equipment and steps.',
       writerLine, `${SPECIFICS_SYSTEM}\n\n---\n\n${specificsUser({ jobTitle: '(job title)', organisation: '(employer)', patientGroup: '(patient group)', allowedText: '(candidate profile and confirmed duties)', paragraphs: '[1] (paragraph)' })}`),
     section('previous-title', 'Helper steps', 'Previous job title check',

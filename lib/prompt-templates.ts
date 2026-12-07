@@ -63,7 +63,7 @@ export function specificsUser(p: {
 }): string {
   return `JOB: ${p.jobTitle} at ${p.organisation}. Patient group: ${p.patientGroup}.
 
-Each numbered paragraph below lacks concrete specifics. Rewrite each so it includes one or two measurements with their units (blood pressure in mmHg, pulse and respiratory rate per minute, oxygen saturation in %, temperature in °C, fluids in mL, weight in kg, time in minutes), the named tool or equipment used (for example pulse oximeter, sphygmomanometer, NEWS2 or PEWS chart, fluid balance chart, hoist, call bell, handover sheet, the record system), and the steps of the procedure in order. Use only everyday equipment, measurements and tasks of this job at this band. Do not add venepuncture, cannulation, catheter care, point-of-care testing, ECG or any other procedure that needs training or sign-off unless it appears under ALLOWED. Measurements must make clinical sense for the story and the patient group. Keep the same facts, people, order and outcome. Keep each paragraph within 20% of its current length. Change nothing else.
+Each numbered paragraph below lacks concrete specifics. Rewrite each so it names the tool or equipment used (for example pulse oximeter, sphygmomanometer, NEWS2 or PEWS chart, fluid balance chart, hoist, call bell, handover sheet, the record system) and gives the steps of the procedure in order. Add at most one figure, with its unit, and only where it fits naturally. Do not put figures in brackets. Use only everyday equipment, measurements and tasks of this job at this band. Do not add venepuncture, cannulation, catheter care, point-of-care testing, ECG or any other procedure that needs training or sign-off unless it appears under ALLOWED. Measurements must make clinical sense for the story and the patient group. Keep the same facts, people, order and outcome. Keep each paragraph within 20% of its current length. Change nothing else.
 
 ALLOWED (the candidate's profile and confirmed duties):
 ${p.allowedText}
@@ -93,11 +93,12 @@ export function expandUser(p: { words: number; target: number; allowedText: stri
   return `This NHS supporting statement is ${p.words} words. It is too short and its examples are thin. Lengthen it to about ${p.target} words, and never more than 1,400.
 
 How to lengthen it:
-- Deepen the examples that are already there. For each one add what the candidate saw or measured (with units), the tool or equipment used, the steps in the order they happened, who they told or worked with, and what happened afterwards.
+- Deepen the examples that are already there. For each one add what the candidate saw, the tool or equipment used, the steps in the order they happened, who they told or worked with, and what happened afterwards.
 - Where a criterion has only one short sentence, give it a short example from the details under ALLOWED.
 - Every example is a complete STAR scenario with context: the setting (ward, unit or service, the shift or time of day), who was involved, the situation, what was needed, the actions in order, and the result. Add the context where it is missing.
 - Use only facts, workplaces, duties and qualifications found under ALLOWED. Do not add any qualification, registration, course, procedure that needs sign-off, or employer that is not there. Do not invent names.
 - Keep every heading, every exact person specification phrase, the job titles as written, the previous workplace title, and the closing line "Thank you."
+- Do not add figures: keep the statement to about 10 figures in total, and add none to teamwork, communication or values examples.
 - Keep the same first person, plain British English, slightly formal voice. No dashes, no bold, no lists of three qualities, no lessons-learned summary lines.
 - Join any paragraph of one or two sentences (under about 45 words) to the paragraph it belongs with, so every paragraph is 60 to 130 words. The final paragraph ends with "Thank you." on its own line. Say each qualification only once, and remove a repeated one.
 - Do not repeat an example. Do not add a section.
