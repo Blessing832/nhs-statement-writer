@@ -159,6 +159,7 @@ export default function EditClientPage() {
     subscription_end: '',
     is_active: true,
     statement_limit: '' as string,
+    show_balance: false,
     q_difficult_situation: '',
     q_why_trust: '',
     q_colleagues_say: '',
@@ -189,6 +190,7 @@ export default function EditClientPage() {
           subscription_end: data.subscription_end.split('T')[0],
           is_active: data.is_active,
           statement_limit: data.statement_limit != null ? String(data.statement_limit) : '',
+          show_balance: data.show_balance === true,
           q_difficult_situation: data.q_difficult_situation || '',
           q_why_trust: data.q_why_trust || '',
           q_colleagues_say: data.q_colleagues_say || '',
@@ -222,6 +224,7 @@ export default function EditClientPage() {
       body: JSON.stringify({
         ...form,
         statement_limit: form.statement_limit !== '' ? parseInt(form.statement_limit, 10) : null,
+        show_balance: form.show_balance,
       }),
     })
     const data = await res.json()
@@ -554,6 +557,23 @@ export default function EditClientPage() {
                   )
                 })()}
               </div>
+              <label className={`mt-3 flex items-start gap-2 text-sm ${form.statement_limit === '' ? 'opacity-50' : 'cursor-pointer'}`}>
+                <input
+                  type="checkbox"
+                  checked={form.show_balance}
+                  disabled={form.statement_limit === ''}
+                  onChange={(e) => setForm((f) => ({ ...f, show_balance: e.target.checked }))}
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span>
+                  <span className="font-medium text-gray-800">See statement balance</span>
+                  <span className="block text-xs text-gray-500">
+                    {form.statement_limit === ''
+                      ? 'Set a statement limit above first. Unlimited applicants have no balance to show.'
+                      : 'When on, this applicant sees how many statements they have left when they log in to generate.'}
+                  </span>
+                </span>
+              </label>
             </Field>
 
             <Field label="Status">

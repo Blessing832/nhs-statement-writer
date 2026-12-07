@@ -557,6 +557,7 @@ function GeneratePage() {
   const clientCode = searchParams.get('code') || ''
 
   const [clientName, setClientName] = useState<string | null>(null)
+  const [balance, setBalance] = useState<{ used: number; limit: number; remaining: number } | null>(null)
   const [invalidCode, setInvalidCode] = useState(false)
   const [vacancyUrl, setVacancyUrl] = useState('')
   const [jobDescText, setJobDescText] = useState('')
@@ -633,9 +634,21 @@ function GeneratePage() {
         if (!r.ok) { setInvalidCode(true); return null }
         return r.json()
       })
-      .then((d) => { if (d?.full_name) setClientName(d.full_name) })
+      .then((d) => { if (d?.full_name) setClientName(d.full_name); setBalance(d?.balance ?? null) })
       .catch(() => {})
   }, [clientCode, router])
+
+  // Re-reads the balance after a statement is written. When the last statement is used the code is switched
+  // off, so a failed lookup while a balance is showing means none are left.
+  const refreshBalance = () => {
+    fetch(`/api/client-info?code=${encodeURIComponent(clientCode)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setBalance(d.balance ?? null)
+        else setBalance((b) => (b ? { ...b, used: b.limit, remaining: 0 } : b))
+      })
+      .catch(() => {})
+  }
 
   // Reads the job advert (scrape), or returns the pasted text as it is.
   const fetchJob = async (
@@ -779,6 +792,7 @@ function GeneratePage() {
     const { result: data, jobData } = await callGenerate(buildBody(currentUrl(), confirmedPayload), setLoadingStep, job, signal)
     stopProgress(true)
     setResult(cleanResult(data))
+    refreshBalance()
     window.scrollTo({ top: 0 })
     setCachedJobData(jobData)
     setShowRewrite(false)
@@ -902,6 +916,7 @@ function GeneratePage() {
         cachedJobData ?? undefined
       )
       setResult(cleanResult(data))
+      refreshBalance()
       setShowRewrite(false)
       setRewriteInstruction('')
     } catch (err) {
@@ -967,6 +982,17 @@ function GeneratePage() {
               )}
               <p className="text-white text-xs opacity-60 font-mono">{clientCode}</p>
             </div>
+            {balance && (
+              <div
+                className="px-3 py-1.5 rounded text-xs font-semibold leading-tight text-center"
+                style={{ backgroundColor: balance.remaining === 0 ? '#B3261E' : '#F4A800', color: balance.remaining === 0 ? '#fff' : '#0B4F6C' }}
+                title={`${balance.used} of ${balance.limit} statements used`}
+                aria-label={`Statement balance: ${balance.remaining} left of ${balance.limit}`}
+              >
+                <span className="block text-base leading-none">{balance.remaining}</span>
+                <span className="block text-[10px] font-medium opacity-90">of {balance.limit} left</span>
+              </div>
+            )}
             <button
               onClick={() => router.push('/')}
               className="px-3 py-1.5 text-xs text-white border border-white border-opacity-40 rounded hover:bg-white hover:bg-opacity-10 cursor-pointer"

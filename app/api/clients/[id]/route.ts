@@ -27,7 +27,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   for (const f of FIELDS) {
     if (body[f] !== undefined) baseUpdate[f] = body[f]
   }
-  if (Object.keys(baseUpdate).length === 0 && body.statement_limit === undefined) {
+  if (Object.keys(baseUpdate).length === 0 && body.statement_limit === undefined && body.show_balance === undefined) {
     return NextResponse.json({ error: 'No fields to update' }, { status: 400 })
   }
 
@@ -46,6 +46,22 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       .eq('id', id)
       .select()
       .single())
+  }
+
+  // Show-balance switch. If its column has not been added yet, say so instead of pretending it saved.
+  if (!error && body.show_balance !== undefined) {
+    const { error: balanceError } = await supabaseAdmin
+      .from('clients')
+      .update({ show_balance: body.show_balance === true })
+      .eq('id', id)
+    if (balanceError) {
+      const missing = /show_balance/.test(balanceError.message)
+      return NextResponse.json(
+        { error: missing ? 'Saved, but the balance switch needs this SQL run once in Supabase: alter table clients add column if not exists show_balance boolean not null default false;' : balanceError.message },
+        { status: 500 }
+      )
+    }
+    if (data) (data as Record<string, unknown>).show_balance = body.show_balance === true
   }
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
