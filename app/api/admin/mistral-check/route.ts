@@ -3,7 +3,8 @@ import { verifyAdminToken } from '@/lib/auth'
 import Anthropic from '@anthropic-ai/sdk'
 import { mistralReasoningFor, createLLM, selectProvider } from '@/lib/llm'
 import { getEnglandWalesV3Prompt } from '@/lib/prompts/england-wales-v3'
-import { buildV3UserPrompt } from '@/lib/claude'
+import { buildV3UserPrompt, generateStatement } from '@/lib/claude'
+import { runNHSV3Pipeline } from '@/lib/nhs-v3-pipeline'
 import { WORD_FILTER_SYSTEM, wordFilterUser } from '@/lib/prompt-templates'
 import type { Client, ScrapeResult } from '@/lib/types'
 
@@ -63,8 +64,70 @@ async function fullTest() {
   }
 }
 
+// The whole writing path (every step after the main statement), timed step by step with a made-up candidate and
+// a made-up application question. It shows which step is slow or fails, and the total against the host's time limit.
+async function pipelineTest() {
+  selectProvider('mistral')
+  const stamp = Date.now()
+  const lines: string[] = []
+  const origLog = console.log, origWarn = console.warn
+  const grab = (...a: unknown[]) => {
+    const t = a.map(x => (typeof x === 'string' ? x : '')).join(' ')
+    if (/^(MISTRAL_|V3_)/.test(t)) lines.push(`${Math.round((Date.now() - stamp) / 100) / 10}s ${t.slice(0, 160)}`)
+  }
+  console.log = (...a: unknown[]) => { grab(...a); origLog(...a) }
+  console.warn = (...a: unknown[]) => { grab(...a); origWarn(...a) }
+
+  const client = {
+    full_name: 'Test Candidate',
+    work_history: 'Current: Healthcare Assistant, Band 3, Acute Medical Ward, Example NHS Trust, March 2022 to present. Previous: Care Assistant, Meadow Care Home, 2019 to 2022.',
+    qualifications: 'Level 2 Diploma in Care. Care Certificate. Basic Life Support. Manual Handling.',
+    skills: 'Observations, NEWS2, fluid balance charts, patient hygiene care, handovers.',
+    background: 'Wants to move into an emergency department.',
+    special_instructions: '',
+    q_difficult_situation: '', q_proudest_moment: '', q_colleagues_say: '', q_skills_equipment: '', q_why_trust: '',
+  } as unknown as Client
+  const job = {
+    jobTitle: 'Healthcare Assistant', organisation: 'Example NHS Foundation Trust', jobDescription: '', personSpec: '',
+    rawText: 'Band 3 Healthcare Assistant, Emergency Department. Essential: Level 2 Diploma in Care or equivalent; experience of taking observations; good communication skills; able to work as part of a team; willingness to work shifts. Desirable: experience in an acute setting.',
+  } as ScrapeResult
+  const result: Record<string, unknown> = {}
+  try {
+    const run = generateStatement(client, job, {
+      applicationMode: 'statement-questions',
+      specificQuestions: '1. Tell us about a time you worked as part of a team and what you learned.\n2. Why do you want to work in the emergency department?',
+      previousJobTitle: 'Care Assistant', previousSpeciality: 'Emergency care', style: '1',
+    })
+    const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Still running after 270 seconds. The host cuts requests off at about 300, so this is too slow.')), 270000))
+    const g = await Promise.race([run, timeout])
+    result.writeSeconds = Math.round((Date.now() - stamp) / 100) / 10
+    result.words = g.statement.split(/\s+/).filter(Boolean).length
+    const t2 = Date.now()
+    try {
+      if (g.analysis) await runNHSV3Pipeline(g.statement, g.analysis, client, { title: 'Care Assistant', speciality: 'Emergency care' })
+      result.checkerSeconds = Math.round((Date.now() - t2) / 100) / 10
+    } catch (e) { result.checkerError = e instanceof Error ? e.message.slice(0, 300) : 'failed' }
+  } catch (e) {
+    result.error = e instanceof Error ? e.message.slice(0, 500) : 'failed'
+  } finally {
+    console.log = origLog; console.warn = origWarn
+  }
+  const total = Math.round((Date.now() - stamp) / 100) / 10
+  return {
+    ok: !result.error && !result.checkerError,
+    summary: result.error ? `Failed after ${total}s: ${result.error}` : `Finished in ${total}s (limit about 300s).${result.checkerError ? ` The checker failed: ${result.checkerError}` : ''}`,
+    totalSeconds: total,
+    result,
+    steps: lines.slice(0, 80),
+  }
+}
+
 export async function POST(req: NextRequest) {
   if (!verifyAdminToken(req)) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
+  if (new URL(req.url).searchParams.get('full') === '2') {
+    if (!process.env.MISTRAL_API_KEY) return NextResponse.json({ ok: false, summary: 'MISTRAL_API_KEY is not set on the server.', checks: [] })
+    return NextResponse.json(await pipelineTest())
+  }
   if (new URL(req.url).searchParams.get('full') === '1') {
     if (!process.env.MISTRAL_API_KEY) return NextResponse.json({ ok: false, summary: 'MISTRAL_API_KEY is not set on the server.', checks: [] })
     return NextResponse.json(await fullTest())
