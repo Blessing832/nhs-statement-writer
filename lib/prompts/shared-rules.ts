@@ -45,6 +45,12 @@ CONSISTENCY
 - Keep the current role's job title, employer and unit exactly as given. Only the previous workplace is described with the PREVIOUS JOB TITLE and SPECIALITY typed in for this application (see ROLE MATCH), exactly as typed and in every place it appears, as set out in the JOB TITLE RULE. Keep every employer name and date as given.
 - Before finishing, cross-check everything you have written for contradictions in names, roles, escalation routes and outcomes.
 
+EDUCATION WORDING
+- Every education criterion (GCSE, NVQ, diploma, degree, certificate, "training and development") is written word for word as the person specification lists it: same words, same order, never reworded, shortened or merged. Copy it from the CRITERIA input.
+- After the exact wording say plainly what the candidate holds, copying names, grades and subjects exactly from CANDIDATE. Example: "GCSE in English, Maths and at least one science: I hold GCSEs in English, Maths and Biology."
+- If the candidate does not hold it, write "I am willing to work towards" followed by the exact wording. Claim nothing else about it.
+- Each education criterion appears once in the whole statement.
+
 QUALIFICATIONS
 - Use correct grading systems. GCSEs use A* to G or 9 to 1. Do not use "Credit" unless it is a Scottish Standard Grade. If a qualification is from another country, name the country and the system.
 - Use the induction certificate name that belongs to the country of the job: England, Care Certificate; Wales, All Wales Induction Framework for Health and Social Care. If CANDIDATE names the certificate the candidate actually holds, use that exact name.

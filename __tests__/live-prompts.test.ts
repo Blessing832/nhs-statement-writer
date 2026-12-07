@@ -131,3 +131,23 @@ describe('fewer figures', () => {
     expect(sections.find(s => s.id === 'expand')!.text).toContain('Do not add figures')
   })
 })
+
+import { isEducationCriterion, criteriaMissingExactWording } from '../lib/sanitize-statement'
+describe('education criteria are worded exactly as listed', () => {
+  it('spots education criteria', () => {
+    expect(isEducationCriterion('Appropriate Science NVQ level 3 or equivalent.')).toBe(true)
+    expect(isEducationCriterion('GCSE in English, Maths and at least one science.')).toBe(true)
+    expect(isEducationCriterion('Evidence of training & development within a relevant scientific discipline.')).toBe(true)
+    expect(isEducationCriterion('Able to undertake lone working')).toBe(false)
+  })
+  it('checks the wording word for word, ignoring case and punctuation', () => {
+    const st = 'GCSE in English, Maths and at least one science: I hold GCSEs in English, Maths and Biology. I am willing to work towards Appropriate Science NVQ level 3 or equivalent.'
+    expect(criteriaMissingExactWording(st, ['GCSE in English, Maths and at least one science.', 'Appropriate Science NVQ level 3 or equivalent.'])).toEqual([])
+    expect(criteriaMissingExactWording('I hold GCSEs in English and Biology.', ['GCSE in English, Maths and at least one science.'])).toHaveLength(1)
+  })
+  it('the writer is told to copy them word for word', () => {
+    expect(getEnglandWalesV3Prompt()).toContain('EDUCATION WORDING')
+    expect(getLivePrompts().sections.some(s => s.id === 'education-wording')).toBe(true)
+    expect(getLivePrompts().sections.find(s => s.id === 'request')!.text).toContain('EDUCATION WORDING')
+  })
+})

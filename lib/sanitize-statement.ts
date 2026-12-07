@@ -157,3 +157,19 @@ export function findShortParagraphs(text: string): string[] {
       return true
     })
 }
+
+// Education and qualification criteria (GCSEs, NVQs, diplomas, degrees, "training and development"). These must be
+// worded exactly as the person specification words them.
+export function isEducationCriterion(text: string): boolean {
+  const t = text.trim()
+  if (t.split(/\s+/).length > 25) return false
+  return /\b(GCSEs?|NVQs?|diplomas?|degrees?|certificates?|qualifications?|A[- ]levels?|BTEC|apprenticeships?|education|level\s*\d|training\s*(?:&|and)\s*development)\b/i.test(t)
+}
+
+const normWording = (t: string) => t.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+
+// The criteria whose exact wording is not in the statement word for word.
+export function criteriaMissingExactWording(statement: string, criteria: string[]): string[] {
+  const body = normWording(statement)
+  return criteria.filter(c => !body.includes(normWording(c)))
+}

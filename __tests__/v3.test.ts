@@ -525,7 +525,9 @@ describe('criteria checklist: what the writer is told', () => {
       },
     })
     const factual = text.split('=== SHORT FACTUAL CRITERIA ===')[1]?.split('===')[0] ?? ''
-    expect(factual).not.toContain('Level 3 Diploma')
+    // An unticked qualification is not stated as a held line; it appears only in the "willing to work towards" list.
+    expect(factual.split('Not held by the candidate')[0]).not.toContain('Level 3 Diploma')
+    expect(factual).toContain('I am willing to work towards')
     expect(text).toContain('TOTAL TARGET: 1,350 words')
     expect(text).toContain('Do not claim anything')
   })

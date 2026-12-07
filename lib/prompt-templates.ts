@@ -109,3 +109,20 @@ ${p.allowedText}
 STATEMENT
 ${p.statement}`
 }
+
+export const EDUCATION_WORDING_SYSTEM = 'You are a precise text editor. Reply with JSON only.'
+
+export function educationWordingUser(p: { criteria: Array<{ wording: string; held: boolean }>; qualifications: string; paragraphs: string }): string {
+  return `The person specification lists education criteria. Each must appear in the statement word for word, exactly as written below (same words, same order), because the shortlisting panel looks for that wording.
+
+${p.criteria.map(c => `- "${c.wording}" (${c.held ? 'the candidate holds this: give the exact wording, then say what they hold from the candidate details' : 'the candidate does not hold this: write "I am willing to work towards" followed by the exact wording'})`).join('\n')}
+
+Edit the numbered paragraph that already states the candidate's qualifications (or the first paragraph if none does) so that each criterion above appears once, word for word. Example: GCSE in English, Maths and at least one science: I hold GCSEs in English, Maths and Biology. Use only qualifications found under CANDIDATE QUALIFICATIONS. Never claim one that is not there. Never state a qualification twice. Keep all other facts and the paragraph's length within 20%. Do not add dashes or brackets.
+
+CANDIDATE QUALIFICATIONS:
+${p.qualifications}
+
+Return {"edits":[{"paragraph":<number>,"text":"<full corrected paragraph>"}]}
+
+${p.paragraphs}`
+}

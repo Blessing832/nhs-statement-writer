@@ -9,7 +9,7 @@ import { EXTRACT_SYSTEM } from './extract-criteria'
 import {
   WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX,
   DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser,
-  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, ANSWER_WORD_LIMIT_MANY, EXPAND_SYSTEM, expandUser,
+  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, ANSWER_WORD_LIMIT_MANY, EXPAND_SYSTEM, expandUser, EDUCATION_WORDING_SYSTEM, educationWordingUser,
 } from './prompt-templates'
 import type { Client, ScrapeResult } from './types'
 
@@ -76,7 +76,7 @@ export function getLivePrompts(): { version: { commit: string; message: string }
   try {
     sampleRequest = buildV3UserPrompt(
       sampleClient, sampleJob,
-      ['(essential criterion 1 from the person specification)', '(essential criterion 2)'],
+      ['(essential criterion 1 from the person specification)', 'GCSE in English, Maths and at least one science (an education criterion is copied word for word)'],
       ['(desirable criterion 1)'],
       { previousJobTitle: '(previous job title the user typed)', previousSpeciality: '(speciality the user typed, if any)', style: '1' },
       '(recent news about the Trust, if found)',
@@ -119,6 +119,9 @@ export function getLivePrompts(): { version: { commit: string; message: string }
     section('specifics', 'Helper steps', 'Add tools and procedures (few figures)',
       'Rewrites paragraphs that lack concrete detail such as measurements, equipment and steps.',
       writerLine, `${SPECIFICS_SYSTEM}\n\n---\n\n${specificsUser({ jobTitle: '(job title)', organisation: '(employer)', patientGroup: '(patient group)', allowedText: '(candidate profile and confirmed duties)', paragraphs: '[1] (paragraph)' })}`),
+    section('education-wording', 'Helper steps', 'Education criteria wording check',
+      'Makes sure each education criterion (GCSEs, NVQ, diploma, training and development) appears word for word as the person specification words it.',
+      'Claude: claude-sonnet-4-6. Mistral quick model.', `${EDUCATION_WORDING_SYSTEM}\n\n---\n\n${educationWordingUser({ criteria: [{ wording: '(education criterion, exactly as listed)', held: true }, { wording: '(another one the candidate does not hold)', held: false }], qualifications: '(candidate qualifications)', paragraphs: '[1] (paragraph)' })}`),
     section('previous-title', 'Helper steps', 'Previous job title check',
       'Makes sure the previous workplace carries the job title typed in the form.',
       writerLine, `${PREVIOUS_TITLE_SYSTEM}\n\n---\n\n${previousTitleUser({ employer: '(previous employer)', title: '(previous job title)', speciality: '(speciality)', paragraphs: '[1] (paragraph)' })}`),

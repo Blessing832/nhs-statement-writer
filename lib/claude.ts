@@ -269,14 +269,21 @@ export function buildV3UserPrompt(
     : ''
 
   const FACTUAL_RE = /\b(GCSE|NVQ|diploma|degree|certificate|registered|registration|NMC|HCPC|DBS|driving licen[cs]e|right to work|shift pattern|weekends?|bank holidays?)\b/i
-  const factualCriteria = [...essentialCriteria, ...desirableCriteria]
-    .filter(c => methodOf(c) === 'C' || (FACTUAL_RE.test(c) && c.split(/\s+/).length <= 18))
+  const allCriteria = [...essentialCriteria, ...desirableCriteria]
+  const educationCriteria = allCriteria.filter(isEducationCriterion)
+  const factualCriteria = allCriteria
+    .filter(c => methodOf(c) === 'C' || (FACTUAL_RE.test(c) && c.split(/\s+/).length <= 18) || isEducationCriterion(c))
     .filter(c => !confirmation || confirmation[c]?.ticked)
-  const factualBlock = factualCriteria.length > 0
+  const notHeldEducation = educationCriteria.filter(c => confirmation && !confirmation[c]?.ticked)
+  const factualBlock = factualCriteria.length > 0 || notHeldEducation.length > 0
     ? [
         '=== SHORT FACTUAL CRITERIA ===',
-        'State each in one plain line under "Qualifications and Requirements" (Style 1) or as plain sentences at the end of the opening paragraph (Style 2, never as a separate short paragraph), only if CANDIDATE shows it. Copy the names, grades and subjects exactly as CANDIDATE gives them. Do not repeat them anywhere else, and never in the closing.',
+        'State each in one plain line under "Qualifications and Requirements" (Style 1) or as plain sentences at the end of the opening paragraph (Style 2, never as a separate short paragraph), only if CANDIDATE shows it. Do not repeat them anywhere else, and never in the closing.',
+        'EDUCATION WORDING: every education criterion below (GCSE, NVQ, diploma, degree, certificate, training and development) is written word for word as listed here, same words, same order, never reworded or shortened. After the exact wording, say plainly what the candidate holds, copying names, grades and subjects exactly as CANDIDATE gives them. Example: "GCSE in English, Maths and at least one science: I hold GCSEs in English, Maths and Biology."',
         ...factualCriteria.map(c => `- ${c}`),
+        ...(notHeldEducation.length
+          ? ['Not held by the candidate. For each, write one plain sentence "I am willing to work towards" followed by the exact wording, and claim nothing else about it:', ...notHeldEducation.map(c => `- ${c}`)]
+          : []),
       ].join('\n')
     : ''
 
@@ -410,8 +417,8 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
-import { answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
+import { isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -527,7 +534,7 @@ async function applyV3WordFilter(
   }
 
   // A sentence that repeats a long run of the person specification word for word is a claim, not evidence.
-  for (const s of findCriterionEchoes(sentences, [...essentialCriteria, ...desirableCriteria])) {
+  for (const s of findCriterionEchoes(sentences, [...essentialCriteria, ...desirableCriteria].filter(c => !isEducationCriterion(c)))) {
     flag(s, V3_TELL_DESCRIPTIONS['criterion-echo'])
   }
 
@@ -1096,6 +1103,54 @@ async function varyParagraphLengths(statement: string, essential: string[], desi
   return next.join('\n\n')
 }
 
+// Education criteria must read exactly as the person specification words them. If any is missing word for word,
+// one quick edit puts the exact wording in the paragraph that states the qualifications.
+export async function ensureEducationWording(
+  statement: string,
+  client: Client,
+  criteria: Array<{ wording: string; held: boolean }>,
+  model: string
+): Promise<string> {
+  const missing = criteriaMissingExactWording(statement, criteria.map(c => c.wording))
+  const todo = criteria.filter(c => missing.includes(c.wording))
+  if (todo.length === 0) return statement
+  console.warn(`V3_EDU_WORDING missing=${todo.length}`)
+  const paragraphs = statement.split(/\n\n+/)
+  const keyWords = /\b(GCSE|NVQ|diploma|degree|certificate|qualification|level\s*\d|training)\b/i
+  let indexes = paragraphs.map((p, i) => (keyWords.test(p) && !isHeadingParagraph(p) ? i : -1)).filter(i => i >= 0).slice(0, 2)
+  if (indexes.length === 0) indexes = [0]
+  const msg = await anthropic.messages.create({
+    model,
+    max_tokens: 1500,
+    temperature: 0.2,
+    system: EDUCATION_WORDING_SYSTEM,
+    ...FAST_STEP,
+    messages: [{
+      role: 'user',
+      content: educationWordingUser({
+        criteria: todo,
+        qualifications: [client.qualifications, client.evidence_text].filter(Boolean).join('\n').slice(0, 3000),
+        paragraphs: indexes.map(i => `[${i + 1}] ${paragraphs[i]}`).join('\n\n'),
+      }),
+    }],
+  } as MessageCreateParamsNonStreaming, { timeout: 60000 })
+  const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
+  const json = text.match(/\{[\s\S]*\}/)
+  const edits: Array<{ paragraph?: number; text?: string }> = json ? (JSON.parse(json[0]).edits ?? []) : []
+  const next = [...paragraphs]
+  for (const e of edits) {
+    const i = (e.paragraph ?? 0) - 1
+    const t = tidyAnswers(e.text ?? '')
+    if (!indexes.includes(i) || !t) continue
+    const ratio = t.length / Math.max(1, paragraphs[i].length)
+    if (ratio < 0.7 || ratio > 1.5) continue
+    next[i] = t
+  }
+  const fixed = next.join('\n\n')
+  if (criteriaMissingExactWording(fixed, todo.map(c => c.wording)).length < todo.length) console.log('V3_EDU_WORDING_FIXED')
+  return fixed
+}
+
 export async function ensurePreviousTitle(
   statement: string,
   client: Client,
@@ -1501,6 +1556,11 @@ async function generateParallelV3(
   // ── Name / placeholder check ───────────────────────────────────────────────
   statement = await softStep('vary', statement, () => varyParagraphLengths(statement, essentialCriteria, desirableCriteria))
   statement = await cleanNameFromStatementV3(statement, client.full_name)
+  statement = await softStep('education-wording', statement, () => ensureEducationWording(
+    statement, client,
+    [...essentialCriteria, ...desirableCriteria].filter(isEducationCriterion).map(c => ({ wording: c, held: !confirmation || confirmation[c]?.ticked === true })),
+    generationModel
+  ))
   statement = await softStep('previous-title', statement, () => ensurePreviousTitle(statement, client, options.previousJobTitle, options.previousSpeciality, generationModel))
   statement = cleanPunctuation(statement)
 
