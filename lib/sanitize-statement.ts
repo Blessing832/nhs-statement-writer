@@ -182,3 +182,17 @@ export function countFigures(text: string): number {
     .replace(/\b(?:19|20)\d{2}\b/g, ' ')
   return (cleaned.match(/\d+(?:[.,:]\d+)*/g) ?? []).length
 }
+
+// Confirmed role duties that the statement never touches. A duty counts as shown when enough of its key words
+// (matched on their first five letters, so "escalated" matches "escalating") appear in the statement.
+const DUTY_STOP = new Set(['about','being','their','there','which','where','while','under','other','those','these','within','between','through','people','person','services','service','support','ensure','ensuring','working','provide','delivering','including','carried','across','using','these','should'])
+export function uncoveredDuties(statement: string, duties: string[]): string[] {
+  const stems = (t: string) => Array.from(new Set((t.toLowerCase().match(/[a-z]{5,}/g) ?? []).filter(w => !DUTY_STOP.has(w)).map(w => w.slice(0, 5))))
+  const have = new Set(stems(statement))
+  return duties.filter(d => {
+    const k = stems(d)
+    if (k.length < 2) return false
+    const hit = k.filter(x => have.has(x)).length
+    return hit < Math.max(2, Math.ceil(k.length * 0.4))
+  })
+}

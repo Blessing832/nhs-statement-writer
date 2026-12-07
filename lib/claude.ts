@@ -418,7 +418,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
 import { SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
@@ -1499,9 +1499,12 @@ async function generateParallelV3(
     const wc = countWordsV3(statement)
     const shortParas = findShortParagraphs(statement).length
     const tooShort = wc >= 300 && wc < Math.round(target * 0.9)
-    if (options.provider === 'copilot' || timeIsShort() || !(tooShort || shortParas > 0)) return
-    console.warn(`V3_EXPAND statement is ${wc} words, target ${target}, short paragraphs ${shortParas}`)
-    try {
+    const confirmedDutyTexts = (confirmed?.duties ?? []).filter(d => d.done).map(d => d.text)
+    const missingDuties = () => uncoveredDuties(statement, confirmedDutyTexts)
+    const dutiesGap = missingDuties().length >= 2 && wc <= 1280
+    if (options.provider === 'copilot' || timeIsShort() || !(tooShort || shortParas > 0 || dutiesGap)) return
+    console.warn(`V3_EXPAND statement is ${wc} words, target ${target}, short paragraphs ${shortParas}, duties not shown ${missingDuties().length}`)
+    if (tooShort || shortParas > 0) try {
       const msg = await withRetry(() =>
         anthropic.messages.create({
           model: generationModel,
@@ -1522,7 +1525,8 @@ async function generateParallelV3(
     // Models often only polish when asked to lengthen. If it is still well short, write a whole new scenario instead.
     for (let round = 0; round < 2; round++) {
       const nowWc = countWordsV3(statement)
-      if (nowWc >= Math.round(target * 0.9) || timeIsShort()) break
+      const gap = missingDuties()
+      if ((nowWc >= Math.round(target * 0.9) && !(gap.length >= 2 && nowWc <= 1280)) || timeIsShort()) break
       try {
         const ticked = [...essentialCriteria, ...desirableCriteria].filter(c => !confirmation || confirmation[c]?.ticked).filter(c => !isEducationCriterion(c))
         const paras = statement.split(/\n\n+/)
@@ -1532,7 +1536,7 @@ async function generateParallelV3(
             max_tokens: 900,
             temperature: 0.8,
             system: SCENARIO_SYSTEM,
-            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, existing: paras.slice(1, -1).map(x => x.split(/\s+/).slice(0, 22).join(' ')), jobText: (jobData.rawText ?? '').slice(0, 3500), settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
+            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, existing: paras.slice(1, -1).map(x => x.split(/\s+/).slice(0, 22).join(' ')), jobText: (jobData.rawText ?? '').slice(0, 3500), duties: gap.slice(0, 6), settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
           } as MessageCreateParamsNonStreaming, { timeout: 90000 })
         )
         const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''

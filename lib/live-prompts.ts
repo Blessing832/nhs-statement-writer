@@ -121,7 +121,7 @@ export function getLivePrompts(): { version: { commit: string; message: string }
       writerLine, `${SPECIFICS_SYSTEM}\n\n---\n\n${specificsUser({ jobTitle: '(job title)', organisation: '(employer)', patientGroup: '(patient group)', allowedText: '(candidate profile and confirmed duties)', paragraphs: '[1] (paragraph)' })}`),
     section('scenario', 'Helper steps', 'Add one more scenario',
       'Runs when the statement is still well under its target length after lengthening. Writes one new full scenario paragraph for the least-evidenced criterion, up to twice.',
-      writerLine, `${SCENARIO_SYSTEM}\n\n---\n\n${scenarioUser({ words: 1050, target: 1350, criteria: ['(criterion)'], allowedText: '(candidate details and confirmed duties)', statement: '(the statement)', settingNote: '(setting note)', existing: ['(opening of an existing scene)'], jobText: '(the job advert)' })}`),
+      writerLine, `${SCENARIO_SYSTEM}\n\n---\n\n${scenarioUser({ words: 1050, target: 1350, criteria: ['(criterion)'], allowedText: '(candidate details and confirmed duties)', statement: '(the statement)', settingNote: '(setting note)', existing: ['(opening of an existing scene)'], jobText: '(the job advert)', duties: ['(a confirmed duty not yet shown)'] })}`),
     section('figures', 'Helper steps', 'Reduce figures',
       'Runs when a statement has more than 14 figures. Rewrites the most figure-heavy paragraphs to keep at most one figure each.',
       'Claude: claude-sonnet-4-6. Mistral quick model.', `${FIGURES_SYSTEM}\n\n---\n\n${figuresUser({ paragraphs: '[1] (paragraph)' })}`),

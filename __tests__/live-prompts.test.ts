@@ -232,3 +232,19 @@ describe('system names, years of experience and repeated scenes', () => {
     expect(t).toContain('JOB DESCRIPTION EXTRACT')
   })
 })
+
+import { uncoveredDuties } from '../lib/sanitize-statement'
+describe('job duties the statement does not show', () => {
+  const statement = 'I monitored a service user during clozapine titration, recording temperature and blood pressure, and reported to the nurse in charge. I supported a carer and arranged a private meeting about the care plan.'
+  it('finds confirmed duties with no matching scene', () => {
+    const duties = [
+      'Undertake and record physical health checks particularly during clozapine titration',
+      'Identify and report concerns about potential abuse or neglect under safeguarding processes',
+      'Provide follow up for people who move into long term care placements',
+    ]
+    const missing = uncoveredDuties(statement, duties)
+    expect(missing).toContain(duties[1])
+    expect(missing).toContain(duties[2])
+    expect(missing).not.toContain(duties[0])
+  })
+})
