@@ -729,10 +729,10 @@ function LivePromptsPanel({ token }: { token: string }) {
   if (!data) return <p className="text-sm text-gray-500">Loading live prompts…</p>
 
   const groups = Array.from(new Set(data.sections.map((x) => x.group)))
-  const runCheck = async () => {
+  const runCheck = async (full = false) => {
     setChecking(true); setCheck(null)
     try {
-      const r = await fetch('/api/admin/mistral-check', { method: 'POST', headers: { 'x-admin-token': token } })
+      const r = await fetch(full ? '/api/admin/mistral-check?full=1' : '/api/admin/mistral-check', { method: 'POST', headers: { 'x-admin-token': token } })
       setCheck(JSON.stringify(await r.json(), null, 2))
     } catch (e) { setCheck(e instanceof Error ? e.message : 'Check failed') }
     setChecking(false)
@@ -756,7 +756,10 @@ function LivePromptsPanel({ token }: { token: string }) {
             <p className="text-sm font-medium text-gray-900">Test the Mistral connection</p>
             <p className="text-xs text-gray-500">Sends four small requests to Mistral and shows exactly what it answers. Uses a few pence at most.</p>
           </div>
-          <button onClick={runCheck} disabled={checking} className="shrink-0 px-3 py-1.5 text-sm rounded-md text-white cursor-pointer disabled:opacity-60" style={{ background: '#0B4F6C' }}>{checking ? 'Testing…' : 'Run test'}</button>
+          <div className="flex flex-col gap-2 shrink-0">
+            <button onClick={() => runCheck(false)} disabled={checking} className="px-3 py-1.5 text-sm rounded-md text-white cursor-pointer disabled:opacity-60" style={{ background: '#0B4F6C' }}>{checking ? 'Testing…' : 'Run test'}</button>
+            <button onClick={() => runCheck(true)} disabled={checking} className="px-3 py-1.5 text-sm rounded-md border border-gray-300 text-gray-700 cursor-pointer disabled:opacity-60" title="A real statement-writing run with a made-up candidate. Takes 1 to 3 minutes.">Full writing test</button>
+          </div>
         </div>
         {check && <pre className="mt-3 text-xs font-mono text-gray-800 whitespace-pre-wrap max-h-80 overflow-y-auto">{check}</pre>}
       </div>

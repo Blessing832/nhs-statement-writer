@@ -1,14 +1,74 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyAdminToken } from '@/lib/auth'
-import { mistralReasoningFor } from '@/lib/llm'
+import Anthropic from '@anthropic-ai/sdk'
+import { mistralReasoningFor, createLLM, selectProvider } from '@/lib/llm'
+import { getEnglandWalesV3Prompt } from '@/lib/prompts/england-wales-v3'
+import { buildV3UserPrompt } from '@/lib/claude'
+import { WORD_FILTER_SYSTEM, wordFilterUser } from '@/lib/prompt-templates'
+import type { Client, ScrapeResult } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 120
+export const maxDuration = 300
 
 // Admin-only live test of the Mistral connection. Sends tiny requests with the models the writer uses
 // and reports exactly what Mistral answered. The key is never returned.
+// A real writing test: the same prompt and request shape as a live statement, with a made-up candidate and advert,
+// timed from start to finish, so a slow or failing step shows up here instead of in front of an applicant.
+async function fullTest() {
+  selectProvider('mistral')
+  const llm = createLLM(new Anthropic({ apiKey: 'unused' }))
+  const client = {
+    work_history: 'Current: Healthcare Assistant, Band 3, Acute Medical Ward, Example NHS Trust, March 2022 to present. Previous: Care Assistant, Meadow Care Home, 2019 to 2022.',
+    qualifications: 'Level 2 Diploma in Care. Care Certificate. Basic Life Support. Manual Handling.',
+    skills: 'Observations, NEWS2, fluid balance charts, patient hygiene care, handovers.',
+    background: 'Wants to move into an emergency department.',
+    special_instructions: '',
+    q_difficult_situation: '', q_proudest_moment: '', q_colleagues_say: '', q_skills_equipment: '', q_why_trust: '',
+  } as unknown as Client
+  const job = {
+    jobTitle: 'Healthcare Assistant', organisation: 'Example NHS Foundation Trust', jobDescription: '', personSpec: '',
+    rawText: 'Band 3 Healthcare Assistant, Emergency Department. Essential: Level 2 Diploma in Care or equivalent; experience of taking observations; good communication skills; able to work as part of a team; willingness to work shifts. Desirable: experience in an acute setting.',
+  } as ScrapeResult
+  const essential = ['Level 2 Diploma in Care or equivalent', 'Experience of taking observations', 'Good communication skills', 'Able to work as part of a team', 'Willingness to work shifts']
+  const request = buildV3UserPrompt(client, job, essential, ['Experience in an acute setting'], { previousJobTitle: 'Care Assistant', style: '1' }, undefined)
+
+  const out: Array<Record<string, unknown>> = []
+  const time = async (label: string, run: () => Promise<Anthropic.Message>) => {
+    const t = Date.now()
+    try {
+      const m = await run()
+      const text = m.content[0]?.type === 'text' ? m.content[0].text : ''
+      out.push({ label, ok: text.trim().length > 0, seconds: Math.round((Date.now() - t) / 100) / 10, words: text.split(/\s+/).filter(Boolean).length, stop: m.stop_reason, inputTokens: m.usage?.input_tokens, outputTokens: m.usage?.output_tokens, start: text.slice(0, 120) })
+    } catch (e) {
+      out.push({ label, ok: false, seconds: Math.round((Date.now() - t) / 100) / 10, error: e instanceof Error ? e.message.slice(0, 400) : 'failed' })
+    }
+  }
+  await time('Main statement (large model)', () => llm.messages.create({
+    model: 'claude-sonnet-4-6', max_tokens: 4096, temperature: 1.0,
+    system: [{ type: 'text', text: getEnglandWalesV3Prompt() }],
+    messages: [{ role: 'user', content: request }],
+  } as never, { timeout: 280000 }))
+  await time('Small editing step (quick model)', () => llm.messages.create({
+    model: 'claude-sonnet-4-6', max_tokens: 1500, temperature: 0.7, mistralTier: 'fast',
+    system: WORD_FILTER_SYSTEM,
+    messages: [{ role: 'user', content: wordFilterUser([['I am passionate about delivering excellent patient care.', ['a claim of passion']]]) }],
+  } as never, { timeout: 60000 }))
+  const total = out.reduce((n, r) => n + Number(r.seconds || 0), 0)
+  const bad = out.filter(r => !r.ok)
+  return {
+    ok: bad.length === 0,
+    summary: bad.length ? `${bad.length} step(s) failed: ${bad.map(b => `${b.label}: ${b.error ?? 'blank reply'}`).join('; ')}` : `Both steps worked. The main statement took ${out[0]?.seconds}s. A full run has about 6 to 10 more steps after it.`,
+    totalSeconds: Math.round(total * 10) / 10,
+    checks: out,
+  }
+}
+
 export async function POST(req: NextRequest) {
   if (!verifyAdminToken(req)) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
+  if (new URL(req.url).searchParams.get('full') === '1') {
+    if (!process.env.MISTRAL_API_KEY) return NextResponse.json({ ok: false, summary: 'MISTRAL_API_KEY is not set on the server.', checks: [] })
+    return NextResponse.json(await fullTest())
+  }
   const key = process.env.MISTRAL_API_KEY
   if (!key) return NextResponse.json({ ok: false, summary: 'MISTRAL_API_KEY is not set on the server.', checks: [] })
   const base = (process.env.MISTRAL_BASE_URL || 'https://api.mistral.ai').replace(/\/$/, '')
