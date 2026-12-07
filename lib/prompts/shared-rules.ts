@@ -14,6 +14,17 @@ VOICE: HUMAN AND SLIGHTLY FORMAL
 - No dashes used as punctuation, no emojis, no bold, no headings inside the statement except those the style asks for.
 - Read each paragraph once as the candidate would say it aloud. If it sounds like a brochure or a template, rewrite it plainly.
 
+PARAGRAPHS AND SENTENCES
+- Apart from the Style 1 Qualifications and Requirements lines and the final "Thank you.", every paragraph is 60 to 130 words. Never write a paragraph of one or two sentences. If a thought is short, put it inside the paragraph it belongs to.
+- Copy qualification names, grades and subjects exactly as CANDIDATE gives them. Never change a subject, add one or swap one. State each qualification once in the whole statement.
+- Name every clinical or IT system exactly as CANDIDATE names it, the same way every time. If CANDIDATE names none, write "the electronic patient record system" or "the laboratory system". Never invent or alter a system name.
+- Open each scenario paragraph with the situation: where, when and who. Never open with a general claim such as "Manual dexterity and precision were essential" or "Health and safety was always part of the working day".
+- End each paragraph on what happened, as a fact. Never end with a sentence that starts "This ... meant", "This ... kept", "This ... ensured" or "This ... showed" and sums up the benefit.
+- Do not write "e.g.", and do not put figures in brackets. Write the figures inside the sentence.
+- Give no two paragraphs the same shape. At most two paragraphs may end with the candidate reporting to a senior colleague.
+- Keep the tasks within the band. For an assistant or support role show the checks made and the escalation to the registered colleague. Do not show independent clinical judgement, result authorisation or specialist analyser work that belongs to a registered scientist or nurse.
+- Never write a sentence about a belief or a trait, such as "Respect has guided my practice" or "my diplomatic approach kept working relationships smooth". Show the moment instead.
+
 SCENARIOS AND LENGTH
 - Use the full word allowance (about 1,350 of the 1,400) for every statement, however few criteria are confirmed. Fewer criteria means fuller scenarios, never a shorter statement.
 - Every scenario is a complete STAR example with context. Open with the setting (the ward, unit or service and the shift or time of day), say who was involved, then the situation, what was needed, the actions in order with measurements and tools, and the result for the patient or the team.

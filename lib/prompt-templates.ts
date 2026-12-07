@@ -99,6 +99,7 @@ How to lengthen it:
 - Use only facts, workplaces, duties and qualifications found under ALLOWED. Do not add any qualification, registration, course, procedure that needs sign-off, or employer that is not there. Do not invent names.
 - Keep every heading, every exact person specification phrase, the job titles as written, the previous workplace title, and the closing line "Thank you."
 - Keep the same first person, plain British English, slightly formal voice. No dashes, no bold, no lists of three qualities, no lessons-learned summary lines.
+- Join any paragraph of one or two sentences (under about 45 words) to the paragraph it belongs with, so every paragraph is 60 to 130 words. The final paragraph ends with "Thank you." on its own line. Say each qualification only once, and remove a repeated one.
 - Do not repeat an example. Do not add a section.
 
 ALLOWED (the candidate's details and confirmed duties):

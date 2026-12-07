@@ -203,7 +203,7 @@ Include only:
 - Describe the previous workplace with the PREVIOUS JOB TITLE (and SPECIALITY) from ROLE MATCH, exactly as typed
 - UK registration status in one clear line, where the role requires registration
 - One headline strength shown by a fact (a setting, a number or a timeframe), not an adjective
-- No qualifications or certificates: they belong only under Qualifications and Requirements
+- Qualifications and certificates: in Style 1 they belong only under Qualifications and Requirements. In Style 2 they appear once, as plain sentences at the end of this opening, and nowhere else. In Style 2 the opening may run to 160 words to hold them.
 - Conditions and procedures only if listed in the job description, maximum 3 in total
 
 Do not include motivation here. Motivation belongs in Part 3.
@@ -222,7 +222,7 @@ Where a scenario covers criteria from more than one heading, place it under the 
 
 STYLE 2
 
-No headings. Put the short factual criteria in one short paragraph straight after the opening.
+No headings. Put the short factual criteria as plain sentences at the end of the opening paragraph, once. Never make a separate short paragraph for them, and never state them again later.
 
 Maximum 7 paragraphs.
 
@@ -238,49 +238,19 @@ Name one trust value inside one body scenario where the evidence shows it.
 
 Do not write a separate values paragraph in the body.
 
-PART 3 - MOTIVATION
+PART 3 - MOTIVATION AND CLOSING (ONE FINAL PARAGRAPH)
 
 Length:
-2-3 sentences
+90-120 words, as ONE paragraph. Do not split it into a motivation paragraph, a values paragraph and a closing paragraph.
 
-Explain:
+In this order:
+- One specific personal reason, taken from MOMENTS or the candidate's own history, that links their past work to this service (for example the experience that made them want this specialty).
+- Then, if it fits, one plain fact about the organisation or service that appears in JOB or TRUST. Never state ratings, rankings, awards or survey results from memory. Never praise the organisation. A news item in TRUST is optional, and only if it is clearly about this organisation, positive and relevant. Never mention inspections, ratings or anything negative.
+- Then one sentence that names a different trust value from the one used in the body and shows it with something the candidate did, in plain words. Do not write that a value "has guided" or "shaped" their practice, and do not describe what the candidate believes.
+- Then one closing sentence that names the advertised job title exactly as in JOB, never the candidate's previous title, and introduces no new evidence, qualification or availability. Do not mention the person specification or criteria.
+- End with "Thank you." on its own line.
 
-- Why this trust
-- Why this service
-- Why this role
-
-Give one specific personal reason, taken from MOMENTS or the candidate's own history, that links their past work to this service (for example the experience that made them want this specialty). Then, if it fits, one fact about the organisation.
-
-State a fact about the organisation only if it appears in JOB or TRUST. Never state ratings, rankings, awards or survey results from memory.
-
-A news item in TRUST is optional. Use one only if it is clearly about this organisation, is positive, and connects to this role. Never mention inspections, ratings, criticism or anything negative.
-
-Avoid generic statements.
-
-PART 4 - VALUES REFLECTION
-
-Length:
-50-60 words
-
-Requirements:
-
-- Different trust value from the one named in the body
-- Explain how the value has shaped practice over time
-- Reflect rather than describe
-
-PART 5 - CLOSING
-
-Length:
-50-70 words
-
-Requirements:
-
-- No new evidence: do not introduce any qualification, availability, training or example that the body has not already stated
-- Do not mention the person specification or criteria
-- Summarise suitability
-- Reinforce commitment
-- Name the advertised job title exactly as in JOB, never the candidate's previous title
-- End naturally. Do not use a fixed closing line.
+There is no separate values reflection paragraph.
 
 ==================================================
 TRUST VALUES FALLBACK
@@ -667,14 +637,14 @@ Before output verify:
 □ Missing details listed under QUESTIONS
 □ Opening under 130 words and free of motivation
 □ Motivation appears only in Part 3
-□ One trust value in the body, a different one in Part 4
+□ One trust value in the body, a different one in the final paragraph
 □ Trust values fallback used if TRUST gives no values
 □ Overseas setting described in UK terms, where the candidate worked overseas
 □ UK registration status stated clearly, where the role requires registration
 □ No visa or immigration content
 □ All patients and colleagues anonymised
 □ UK spelling and terms used
-□ Closing ends naturally with no fixed line
+□ The final paragraph is one paragraph and ends with "Thank you."
 □ No banned phrases
 □ No em dashes
 □ First-person voice maintained
@@ -682,10 +652,12 @@ Before output verify:
 □ STYLE rules followed
 □ No mention of the person specification, criteria, or what the role requires
 □ Every paragraph opens with a concrete fact, not a general statement
-□ No paragraph ends with a lesson or summary sentence (only Part 4 may reflect)
+□ No paragraph ends with a lesson or summary sentence
 □ No contrast constructions and no stock metaphors
 □ No qualification, course, registration or employer that is not in CANDIDATE
-□ Short factual criteria sit under "Qualifications and Requirements", not in the closing
+□ Short factual criteria sit under "Qualifications and Requirements" (Style 1) or at the end of the opening (Style 2), once, not in the closing
+□ No paragraph is shorter than 60 words (except the Style 1 qualification lines and "Thank you.")
+□ Qualification names, grades, subjects and system names are copied exactly and stated once
 □ Every claim-type criterion has one concrete moment
 □ Sameness check: any sentence generic enough to appear in another candidate's statement has been rewritten with a candidate-specific detail`
 }

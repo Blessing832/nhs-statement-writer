@@ -104,3 +104,19 @@ describe('splitting question answers', () => {
     expect(splitAnswers('Question 1: Team\nOnly one.', 2)).toBeNull()
   })
 })
+
+import { findShortParagraphs } from '../lib/sanitize-statement'
+describe('no stray short paragraphs', () => {
+  it('finds one and two sentence paragraphs but not full ones, headings or Thank you', () => {
+    const full = Array.from({ length: 70 }, () => 'word').join(' ') + '.'
+    const text = [full, 'I hold a Level 3 Diploma in Health and Social Care and GCSEs in Maths and Chemistry.', 'Respect has guided my practice throughout my career. Recently, I double-checked a blood sample result before processing it.', 'Heading Here', full, 'Thank you.'].join('\n\n')
+    expect(findShortParagraphs(text)).toHaveLength(2)
+  })
+  it('the writer prompt asks for one final paragraph and full paragraphs only', () => {
+    const w = getEnglandWalesV3Prompt()
+    expect(w).toContain('ONE FINAL PARAGRAPH')
+    expect(w).toContain('There is no separate values reflection paragraph')
+    expect(w).toContain('every paragraph is 60 to 130 words')
+    expect(w).toContain('Copy qualification names, grades and subjects exactly')
+  })
+})

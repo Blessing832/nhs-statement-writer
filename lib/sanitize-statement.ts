@@ -141,3 +141,19 @@ export function findParagraphsLackingSpecifics(paragraphs: string[]): number[] {
   }
   return out
 }
+
+// Paragraphs that are only a line or two (not a heading, a list line or the closing "Thank you."). A statement
+// built from these reads like a form; they belong inside a full paragraph.
+export function findShortParagraphs(text: string): string[] {
+  return text
+    .split(/\n\s*\n/)
+    .map(p => p.trim())
+    .filter(p => {
+      const words = p.split(/\s+/).filter(Boolean).length
+      if (words < 8 || words >= 45) return false
+      if (/^thank you\.?$/i.test(p)) return false
+      if (!/[.!?]$/.test(p)) return false
+      if (p.includes('\n')) return false
+      return true
+    })
+}

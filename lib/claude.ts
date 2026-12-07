@@ -275,7 +275,7 @@ export function buildV3UserPrompt(
   const factualBlock = factualCriteria.length > 0
     ? [
         '=== SHORT FACTUAL CRITERIA ===',
-        'State each in one plain line under "Qualifications and Requirements" (Style 1) or one short paragraph straight after the opening (Style 2), only if CANDIDATE shows it. Do not repeat them anywhere else, and never in the closing.',
+        'State each in one plain line under "Qualifications and Requirements" (Style 1) or as plain sentences at the end of the opening paragraph (Style 2, never as a separate short paragraph), only if CANDIDATE shows it. Copy the names, grades and subjects exactly as CANDIDATE gives them. Do not repeat them anywhere else, and never in the closing.',
         ...factualCriteria.map(c => `- ${c}`),
       ].join('\n')
     : ''
@@ -364,14 +364,12 @@ export function buildV3UserPrompt(
   const targetWords = targetWordsFor(confirmedCount)
   const bodyWords = targetWords - 280
   const budgetLines: string[] = ['=== BUDGET ===']
-  budgetLines.push('Opening: 115 words (max 130)')
+  budgetLines.push(useStyle === '2' ? 'Opening: about 140 words (max 160), ending with the short factual criteria as plain sentences' : 'Opening: 115 words (max 130)')
   budgetLines.push(useStyle === '1'
     ? `Body: about ${bodyWords.toLocaleString('en-GB')} words. First a short "Qualifications and Requirements" section (one line per factual criterion), then 4 to 6 headings built from the person specification\'s own wording for the criteria beneath them. Give more words to headings holding the most METHOD A criteria.`
     : `Body (continuous prose): about ${bodyWords.toLocaleString('en-GB')} words`)
   budgetLines.push('Body paragraphs: 60 to 130 words each, with lengths that vary')
-  budgetLines.push('Motivation: 50 words')
-  budgetLines.push('Values Reflection: 55 words')
-  budgetLines.push('Closing: 60 words')
+  budgetLines.push('Motivation, one trust value and closing: ONE final paragraph of about 110 words, ending with "Thank you." There is no separate values or closing paragraph.')
   budgetLines.push(`TOTAL TARGET: ${targetWords.toLocaleString('en-GB')} words (hard limit 1,400)`)
   budgetLines.push(`MINIMUM: ${Math.round(targetWords * 0.9).toLocaleString('en-GB')} words. A shorter statement is rejected. Give every confirmed criterion its own full example (the situation, the measurements, the tool, the steps in order, who was told, the outcome) instead of a single line.`)
   budgetLines.push('When few criteria are confirmed, use the spare words to build fuller scenarios for them. Do not shorten the statement.')
@@ -412,7 +410,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
 import { answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
@@ -1076,17 +1074,19 @@ async function addSpecifics(
 async function varyParagraphLengths(statement: string, essential: string[], desirable: string[]): Promise<string> {
   const paragraphs = statement.split(/\n\n+/)
   const content = paragraphs.map((p, i) => ({ p, i })).filter(x => !isHeadingParagraph(x.p))
-  // skip the opening and the last three (motivation, values reflection, closing)
-  const body = content.slice(1, -3)
+  // skip the opening and the final paragraph (motivation and closing)
+  const body = content.slice(1, -1)
   const lengths = body.map(x => x.p.trim().split(/\s+/).filter(Boolean).length)
   if (!isUniformLength(lengths)) return statement
 
-  const longest = [...body].sort((a, b) => b.p.length - a.p.length).slice(0, 2)
+  // Only a paragraph well over the 60 to 130 word range is worth shortening, and never below 70 words.
+  const longest = [...body].filter(x => x.p.trim().split(/\s+/).filter(Boolean).length > 105).sort((a, b) => b.p.length - a.p.length).slice(0, 2)
+  if (longest.length === 0) return statement
   console.log(`V3_RHYTHM uniform body lengths ${lengths.join(',')}: shortening ${longest.length} paragraphs`)
   const next = [...paragraphs]
   await Promise.all(longest.map(async ({ p, i }) => {
     const words = p.trim().split(/\s+/).filter(Boolean).length
-    const target = Math.max(45, Math.round(words * 0.6))
+    const target = Math.max(70, Math.round(words * 0.78))
     try {
       const shorter = await rewriteParagraphToLimit(p, target, findCriterionPhrasesInParagraph(p, essential, desirable))
       const w = shorter.trim().split(/\s+/).filter(Boolean).length
@@ -1385,30 +1385,33 @@ async function generateParallelV3(
     }
   }
 
-  // A short statement means thin examples. Lengthen it once from the candidate's own details.
-  {
+  // A short statement means thin examples, and a form-like one has stray one-line paragraphs. Fix both once,
+  // from the candidate's own details. This runs after the first word filter, so the words that filter removes
+  // are already counted, and the second filter pass checks whatever this adds.
+  const expandIfNeeded = async (allowedFor: string) => {
     const target = targetWordsFor(confirmation ? Object.values(confirmation).filter(v => v.ticked).length : null)
     const wc = countWordsV3(statement)
-    if (options.provider !== 'copilot' && wc >= 300 && wc < Math.round(target * 0.85) && !timeIsShort()) {
-      console.warn(`V3_EXPAND statement is ${wc} words, target ${target}`)
-      try {
-        const allowedText = [candidateBlockForQuestions(client), ...(confirmed?.duties ?? []).filter(d => d.done).map(d => `- ${d.text}`)].join('\n').slice(0, 9000)
-        const msg = await withRetry(() =>
-          anthropic.messages.create({
-            model: generationModel,
-            max_tokens: 4096,
-            temperature: 0.8,
-            system: EXPAND_SYSTEM,
-            messages: [{ role: 'user', content: expandUser({ words: wc, target, allowedText, statement }) }],
-          } as MessageCreateParamsNonStreaming, { timeout: 180000 })
-        )
-        const out = msg.content[0]?.type === 'text' ? splitWriterOutput(msg.content[0].text.trim()).statement : ''
-        const owc = countWordsV3(out)
-        if (owc > wc + 60 && owc <= 1400) statement = out
-        else console.warn(`V3_EXPAND ignored: result ${owc} words`)
-      } catch (err) {
-        console.warn('V3_EXPAND failed (non-fatal):', err instanceof Error ? err.message : err)
-      }
+    const shortParas = findShortParagraphs(statement).length
+    const tooShort = wc >= 300 && wc < Math.round(target * 0.9)
+    if (options.provider === 'copilot' || timeIsShort() || !(tooShort || shortParas > 0)) return
+    console.warn(`V3_EXPAND statement is ${wc} words, target ${target}, short paragraphs ${shortParas}`)
+    try {
+      const msg = await withRetry(() =>
+        anthropic.messages.create({
+          model: generationModel,
+          max_tokens: 4096,
+          temperature: 0.8,
+          system: EXPAND_SYSTEM,
+          messages: [{ role: 'user', content: expandUser({ words: wc, target, allowedText: allowedFor, statement }) }],
+        } as MessageCreateParamsNonStreaming, { timeout: 180000 })
+      )
+      const out = msg.content[0]?.type === 'text' ? splitWriterOutput(msg.content[0].text.trim()).statement : ''
+      const owc = countWordsV3(out)
+      const better = (tooShort && owc > wc + 60) || (!tooShort && findShortParagraphs(out).length < shortParas)
+      if (better && owc <= 1400) statement = out
+      else console.warn(`V3_EXPAND ignored: result ${owc} words`)
+    } catch (err) {
+      console.warn('V3_EXPAND failed (non-fatal):', err instanceof Error ? err.message : err)
     }
   }
 
@@ -1482,6 +1485,7 @@ async function generateParallelV3(
       qualifications: (client.qualifications ?? '').split(/[\n,;]/).map(q => q.trim()).filter(Boolean),
     }
     statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, filterCtx)
+    await expandIfNeeded(allowedText)
     // A second pass catches anything the first rewrite left or introduced; it costs nothing when nothing is flagged.
     if (!timeIsShort()) statement = await applyV3WordFilter(statement, essentialCriteria, desirableCriteria, dbRows, filterCtx)
   } catch (err) {
