@@ -788,7 +788,7 @@ describe('AI engine choice: Claude or Mistral', () => {
   it('maps Claude model ids to a fast or a writer model', () => {
     expect(llm.mistralModelFor('claude-haiku-4-5-20251001')).toBe('mistral-small-latest')
     expect(llm.mistralModelFor('claude-haiku-4-5')).toBe('mistral-small-latest')
-    expect(llm.mistralModelFor('claude-sonnet-4-6')).toBe('mistral-large-latest')
+    expect(llm.mistralModelFor('claude-sonnet-4-6')).toBe('mistral-medium-latest')
     process.env.MISTRAL_WRITER_MODEL = 'my-large'
     process.env.MISTRAL_FAST_MODEL = 'my-small'
     expect(llm.mistralModelFor('claude-sonnet-4-6')).toBe('my-large')
@@ -803,7 +803,7 @@ describe('AI engine choice: Claude or Mistral', () => {
       system: [{ type: 'text', text: 'You write statements.', cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: 'Write one.' }],
     })
-    expect(body.model).toBe('mistral-large-latest')
+    expect(body.model).toBe('mistral-medium-latest')
     expect(body.max_tokens).toBe(16384)
     expect(body.temperature).toBe(1)
     expect(body.messages).toEqual([

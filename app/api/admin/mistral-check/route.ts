@@ -140,7 +140,7 @@ async function compareModels() {
   const request = buildV3UserPrompt(client, job, ['Level 2 Diploma in Care or equivalent', 'Experience of taking observations', 'Good communication skills', 'Able to work as part of a team', 'Willingness to work shifts'], ['Experience in an acute setting'], { previousJobTitle: 'Care Assistant', style: '1' }, undefined)
   const system = getEnglandWalesV3Prompt()
 
-  const models = Array.from(new Set([process.env.MISTRAL_WRITER_MODEL || 'mistral-large-latest', 'mistral-medium-latest', 'mistral-small-latest']))
+  const models = Array.from(new Set([process.env.MISTRAL_WRITER_MODEL || 'mistral-medium-latest', 'mistral-large-latest', 'mistral-small-latest']))
   const one = async (model: string) => {
     const t = Date.now()
     const send = async (withEffort: boolean) => {
@@ -191,7 +191,7 @@ export async function POST(req: NextRequest) {
   const key = process.env.MISTRAL_API_KEY
   if (!key) return NextResponse.json({ ok: false, summary: 'MISTRAL_API_KEY is not set on the server.', checks: [] })
   const base = (process.env.MISTRAL_BASE_URL || 'https://api.mistral.ai').replace(/\/$/, '')
-  const writer = process.env.MISTRAL_WRITER_MODEL || 'mistral-large-latest'
+  const writer = process.env.MISTRAL_WRITER_MODEL || 'mistral-medium-latest'
   const fast = process.env.MISTRAL_FAST_MODEL || 'mistral-small-latest'
 
   const run = async (label: string, model: string, system: string | null, user: string, maxTokens: number) => {

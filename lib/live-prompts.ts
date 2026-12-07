@@ -50,7 +50,7 @@ function readFile(name: string): string {
 export function getLivePrompts(): { version: { commit: string; message: string }; sections: LivePromptSection[] } {
   const writer = process.env.GENERATION_MODEL || 'claude-sonnet-4-6'
   const fast = 'claude-haiku-4-5'
-  const mistral = `Mistral: ${process.env.MISTRAL_WRITER_MODEL || 'mistral-large-latest'} (writing), ${process.env.MISTRAL_FAST_MODEL || 'mistral-small-latest'} (quick steps)`
+  const mistral = `Mistral: ${process.env.MISTRAL_WRITER_MODEL || 'mistral-medium-latest'} (writing), ${process.env.MISTRAL_FAST_MODEL || 'mistral-small-latest'} (quick steps)`
   const writerLine = `Claude: ${writer}. ${mistral}`
 
   const sampleClient = {

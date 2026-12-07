@@ -30,7 +30,7 @@ export function mistralConfigured(): boolean {
 // trimming) use the fast model, everything else (writing, repairs) uses the writer model.
 export function mistralModelFor(claudeModel: string, tier?: 'fast'): string {
   const fast = process.env.MISTRAL_FAST_MODEL || 'mistral-small-latest'
-  const writer = process.env.MISTRAL_WRITER_MODEL || 'mistral-large-latest'
+  const writer = process.env.MISTRAL_WRITER_MODEL || 'mistral-medium-latest'
   return tier === 'fast' || /haiku/i.test(claudeModel) ? fast : writer
 }
 
@@ -50,12 +50,15 @@ function textOf(content: string | Array<{ type: string; text?: string }> | undef
   return content.filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n')
 }
 
-// Mistral Large can only think "low", "medium" or "high"; the small model can switch thinking off.
-// MISTRAL_REASONING_EFFORT overrides both ("off" sends nothing).
+// Reasoning settings by model. Large always thinks first and only accepts "low", "medium" or "high" (it cannot be
+// switched off). Small accepts "none". Medium does not think, so it is sent no setting at all.
+// MISTRAL_REASONING_EFFORT overrides ("off" sends nothing).
 export function mistralReasoningFor(model: string): string | null {
   const set = process.env.MISTRAL_REASONING_EFFORT
   if (set) return set === 'off' ? null : set
-  return /small|ministral/i.test(model) ? 'none' : 'low'
+  if (/small|ministral/i.test(model)) return 'none'
+  if (/large|magistral/i.test(model)) return 'low'
+  return null
 }
 
 export function toMistralRequest(params: Params): Record<string, unknown> {

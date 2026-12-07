@@ -34,12 +34,23 @@ describe('quick tier for small editing steps', () => {
     const { toMistralRequest } = await import('../lib/llm')
     const base = { model: 'claude-sonnet-4-6', max_tokens: 100, messages: [{ role: 'user', content: 'x' }] }
     expect(toMistralRequest({ ...base, mistralTier: 'fast' }).model).toBe('mistral-small-latest')
-    expect(toMistralRequest(base).model).toBe('mistral-large-latest')
+    expect(toMistralRequest(base).model).toBe('mistral-medium-latest')
 
     selectProvider('claude')
     const seen: unknown[] = []
     const llm = createLLM({ messages: { create: async (p: unknown) => { seen.push(p); return {} } } } as unknown as Anthropic)
     await llm.messages.create({ ...base, mistralTier: 'fast' } as never)
     expect(JSON.stringify(seen[0])).not.toContain('mistralTier')
+  })
+})
+
+describe('writer model defaults', () => {
+  it('writes with the Medium model, which does not think first, and sends it no reasoning setting', async () => {
+    const { toMistralRequest, mistralReasoningFor } = await import('../lib/llm')
+    const body = toMistralRequest({ model: 'claude-sonnet-4-6', max_tokens: 100, messages: [{ role: 'user', content: 'x' }] })
+    expect(body.model).toBe('mistral-medium-latest')
+    expect(body.reasoning_effort).toBeUndefined()
+    expect(mistralReasoningFor('mistral-large-latest')).toBe('low')
+    expect(mistralReasoningFor('mistral-small-latest')).toBe('none')
   })
 })
