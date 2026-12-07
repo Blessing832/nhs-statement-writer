@@ -166,7 +166,8 @@ export function isEducationCriterion(text: string): boolean {
   return /\b(GCSEs?|NVQs?|diplomas?|degrees?|certificates?|qualifications?|A[- ]levels?|BTEC|apprenticeships?|education|level\s*\d|training\s*(?:&|and)\s*development)\b/i.test(t)
 }
 
-const normWording = (t: string) => t.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+// Word for word: only capitals, spacing, curly quotes and a final full stop are ignored. Brackets, commas and "&" must match.
+const normWording = (t: string) => t.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.:;]+$/, '').trim()
 
 // The criteria whose exact wording is not in the statement word for word.
 export function criteriaMissingExactWording(statement: string, criteria: string[]): string[] {

@@ -26,6 +26,10 @@ PARAGRAPHS AND SENTENCES
 - Name only the tools and systems that belong to the setting of the scenario. A laboratory uses pipettes, centrifuges, analysers, request forms and the laboratory system. A ward uses NEWS2 charts, fluid balance charts and the record system. Never borrow a tool from another setting.
 - Never end a paragraph, or add a sentence, that says what the example shows ("This showed my ability to...", "...showing my attention to detail"). Never add a sentence that only states a skill ("I have experience of...", "I used spreadsheets and databases") with no moment behind it: give the moment inside a scenario or leave it out.
 - A qualification is presented as meeting a criterion only when it is in the same field as the criterion. A Health and Social Care diploma does not meet a science NVQ. In that case write "I am willing to work towards" the exact wording, and name the qualification the candidate does hold separately and once.
+- Never name an equipment brand or model (Hettich, Roche Cobas, Sysmex), a laboratory or software system, an accreditation or standard (UKAS, ISO), or a technique (PCR, mass spectrometry) unless CANDIDATE or the JOB advert names it. Write "the centrifuge", "the analyser" and "the laboratory system" instead.
+- Never write a sentence that repeats a person specification phrase as what the example "provided", "highlighted" or "required" ("This experience provided evidence of training and development...", "The process highlighted my manual dexterity..."). End on what happened.
+- Never write "I have extensive experience of...". Give one moment instead.
+- Never use "seamless", "tangibly", "eager to contribute", "meticulous" or "high standards of".
 - Never write a sentence about a belief or a trait, such as "Respect has guided my practice" or "my diplomatic approach kept working relationships smooth". Show the moment instead.
 
 SCENARIOS AND LENGTH
@@ -52,6 +56,7 @@ EDUCATION WORDING
 - Every education criterion (GCSE, NVQ, diploma, degree, certificate, "training and development") is written word for word as the person specification lists it: same words, same order, never reworded, shortened or merged. Copy it from the CRITERIA input.
 - After the exact wording say plainly what the candidate holds, copying names, grades and subjects exactly from CANDIDATE. Example: "GCSE in English, Maths and at least one science: I hold GCSEs in English, Maths and Biology."
 - If the candidate does not hold it, write "I am willing to work towards" followed by the exact wording. Claim nothing else about it.
+- Write one sentence for each education criterion, in the form: <exact wording>: <what the candidate holds>. Never join two criteria in one sentence with commas, and never put brackets or extra words inside the exact wording.
 - Each education criterion appears once in the whole statement.
 
 QUALIFICATIONS

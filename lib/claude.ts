@@ -419,7 +419,7 @@ export function buildV3UserPrompt(
 }
 
 import { countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
-import { FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
+import { SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -468,6 +468,7 @@ export const V3_TELL_DESCRIPTIONS: Record<string, string> = {
   'form-line': 'a form-style line (write a plain sentence such as "I hold a Level 3 Diploma in Health and Social Care.")',
   'triple-list': 'a list of three qualities (name two things, or one with a fact)',
   'ability-ending': 'a sentence telling the reader what the example shows about the candidate (delete it and end the paragraph on what happened)',
+  'ai-word': 'a word that sounds machine-written (replace it with a plain word, or cut it)',
   'trait-claim': 'a trait claim ("my flexibility allowed..."); replace it with one short moment that shows it, or cut it',
   'claim-phrase': 'a claim stated as a habit (replace it with what the candidate did in one real situation)',
   'claim-ending': 'a sentence that states what the approach "ensures" or "means" (end on what happened instead)',
@@ -1505,6 +1506,38 @@ async function generateParallelV3(
       else console.warn(`V3_EXPAND ignored: result ${owc} words`)
     } catch (err) {
       console.warn('V3_EXPAND failed (non-fatal):', err instanceof Error ? err.message : err)
+    }
+    // Models often only polish when asked to lengthen. If it is still well short, write a whole new scenario instead.
+    for (let round = 0; round < 2; round++) {
+      const nowWc = countWordsV3(statement)
+      if (nowWc >= Math.round(target * 0.9) || timeIsShort()) break
+      try {
+        const ticked = [...essentialCriteria, ...desirableCriteria].filter(c => !confirmation || confirmation[c]?.ticked).filter(c => !isEducationCriterion(c))
+        const paras = statement.split(/\n\n+/)
+        const msg = await withRetry(() =>
+          anthropic.messages.create({
+            model: generationModel,
+            max_tokens: 900,
+            temperature: 0.8,
+            system: SCENARIO_SYSTEM,
+            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
+          } as MessageCreateParamsNonStreaming, { timeout: 90000 })
+        )
+        const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
+        const json = text.match(/\{[\s\S]*\}/)
+        const para = json ? tidyAnswers(String(JSON.parse(json[0]).paragraph ?? '')) : ''
+        const pw = countWordsV3(para)
+        if (pw < 60 || pw > 160 || nowWc + pw > 1400) { console.warn(`V3_SCENARIO ignored: ${pw} words`); break }
+        // Goes before the final paragraph (motivation and closing), which ends the statement.
+        let last = paras.length - 1
+        while (last > 1 && /^thank you\.?$/i.test(paras[last].trim())) last--
+        const at = Math.max(1, last)
+        statement = [...paras.slice(0, at), para, ...paras.slice(at)].join('\n\n')
+        console.log(`V3_SCENARIO added ${pw} words (statement now ${countWordsV3(statement)})`)
+      } catch (err) {
+        console.warn('V3_SCENARIO failed (non-fatal):', err instanceof Error ? err.message : err)
+        break
+      }
     }
   }
 

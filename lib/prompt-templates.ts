@@ -136,3 +136,24 @@ Return {"edits":[{"paragraph":<number>,"text":"<full paragraph>"}]}
 
 ${p.paragraphs}`
 }
+
+export const SCENARIO_SYSTEM = 'You write one paragraph for an NHS supporting statement. Reply with JSON only.'
+
+export function scenarioUser(p: { words: number; target: number; criteria: string[]; allowedText: string; statement: string; settingNote: string }): string {
+  return `The statement below is ${p.words} words and the target is about ${p.target}. Write ONE new scenario paragraph of 100 to 125 words, in the first person, to go before the final paragraph.
+
+- Choose the one criterion below that the statement evidences least, and show it as a complete STAR scene: where and when (setting and shift), who was involved, the situation, what the candidate did in order with the tool or equipment used, and what happened.
+- Use only facts, workplaces, duties and qualifications under ALLOWED. ${p.settingNote} Do not invent a system, equipment brand, accreditation or technique. At most one figure.
+- Do not repeat a scene already in the statement. Do not name or summarise the criterion. Do not end on a sentence about what the scene shows. Plain British English, slightly formal.
+
+CRITERIA:
+${p.criteria.map(c => `- ${c}`).join('\n')}
+
+ALLOWED:
+${p.allowedText}
+
+STATEMENT:
+${p.statement}
+
+Return {"paragraph":"<the new paragraph>"}`
+}

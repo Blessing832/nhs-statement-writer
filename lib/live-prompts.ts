@@ -9,7 +9,7 @@ import { EXTRACT_SYSTEM } from './extract-criteria'
 import {
   WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX,
   DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser,
-  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, ANSWER_WORD_LIMIT_MANY, EXPAND_SYSTEM, expandUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, FIGURES_SYSTEM, figuresUser,
+  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, ANSWER_WORD_LIMIT_MANY, EXPAND_SYSTEM, expandUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, FIGURES_SYSTEM, figuresUser, SCENARIO_SYSTEM, scenarioUser,
 } from './prompt-templates'
 import type { Client, ScrapeResult } from './types'
 
@@ -119,6 +119,9 @@ export function getLivePrompts(): { version: { commit: string; message: string }
     section('specifics', 'Helper steps', 'Add tools and procedures (few figures)',
       'Rewrites paragraphs that lack concrete detail such as measurements, equipment and steps.',
       writerLine, `${SPECIFICS_SYSTEM}\n\n---\n\n${specificsUser({ jobTitle: '(job title)', organisation: '(employer)', patientGroup: '(patient group)', allowedText: '(candidate profile and confirmed duties)', paragraphs: '[1] (paragraph)' })}`),
+    section('scenario', 'Helper steps', 'Add one more scenario',
+      'Runs when the statement is still well under its target length after lengthening. Writes one new full scenario paragraph for the least-evidenced criterion, up to twice.',
+      writerLine, `${SCENARIO_SYSTEM}\n\n---\n\n${scenarioUser({ words: 1050, target: 1350, criteria: ['(criterion)'], allowedText: '(candidate details and confirmed duties)', statement: '(the statement)', settingNote: '(setting note)' })}`),
     section('figures', 'Helper steps', 'Reduce figures',
       'Runs when a statement has more than 14 figures. Rewrites the most figure-heavy paragraphs to keep at most one figure each.',
       'Claude: claude-sonnet-4-6. Mistral quick model.', `${FIGURES_SYSTEM}\n\n---\n\n${figuresUser({ paragraphs: '[1] (paragraph)' })}`),

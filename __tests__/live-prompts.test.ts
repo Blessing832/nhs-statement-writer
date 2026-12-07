@@ -143,6 +143,8 @@ describe('education criteria are worded exactly as listed', () => {
   it('checks the wording word for word, ignoring case and punctuation', () => {
     const st = 'GCSE in English, Maths and at least one science: I hold GCSEs in English, Maths and Biology. I am willing to work towards Appropriate Science NVQ level 3 or equivalent.'
     expect(criteriaMissingExactWording(st, ['GCSE in English, Maths and at least one science.', 'Appropriate Science NVQ level 3 or equivalent.'])).toEqual([])
+    // brackets or extra words inside the wording are not word for word
+    expect(criteriaMissingExactWording('I hold Appropriate Science NVQ Level 3 (or equivalent): a diploma.', ['Appropriate Science NVQ level 3 or equivalent.'])).toHaveLength(1)
     expect(criteriaMissingExactWording('I hold GCSEs in English and Biology.', ['GCSE in English, Maths and at least one science.'])).toHaveLength(1)
   })
   it('the writer is told to copy them word for word', () => {
@@ -186,5 +188,32 @@ describe('duties list', () => {
   })
   it('asks for the duties list at the end of every request', () => {
     expect(getLivePrompts().sections.find(s => s.id === 'request')!.text).toContain('PREVIOUS ROLE DUTIES list')
+  })
+})
+
+describe('sample statement problems are caught', () => {
+  const w = (t: string) => scanBanned(t, { all: true }).map(h => h.word)
+  it('flags summary endings that repeat the person specification', () => {
+    expect(w('This experience provided evidence of training and development within a relevant scientific discipline.')).toContain('ability-ending')
+    expect(w('The process highlighted my manual dexterity for procedures requiring precision.')).toContain('ability-ending')
+    expect(w('This situation required me to prioritise competing workloads effectively.')).toContain('ability-ending')
+    expect(w('I have extensive experience working with laboratory IT systems.')).toContain('summary-claim')
+    expect(w('The NHIMS system allowed seamless integration of patient data.')).toContain('ai-word')
+  })
+  it('does not flag plain scenes', () => {
+    expect(w('The team then processed the samples on the analyser.')).toEqual([])
+    expect(w('I cleaned the bench with ethanol and logged the run.')).toEqual([])
+  })
+  it('tells the writer not to name brands, accreditations or techniques it was not given', () => {
+    expect(getEnglandWalesV3Prompt()).toContain('Never name an equipment brand or model')
+  })
+})
+
+describe('mid-sentence "that" is not an ability ending', () => {
+  it('leaves ordinary sentences alone', () => {
+    expect(scanBanned('I noted that the sample kept its label and went to the bench.', { all: true }).map(h => h.word)).toEqual([])
+  })
+  it('still catches a sentence that starts with This', () => {
+    expect(scanBanned('I logged the run. This ensured the safety of the team.', { all: true }).map(h => h.word)).toContain('ability-ending')
   })
 })
