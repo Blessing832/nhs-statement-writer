@@ -179,7 +179,7 @@ import { cleanDuties } from '../lib/claude'
 describe('duties list', () => {
   const long = 'Delivered personal care to patients on the ward each shift, escalating changes in condition to the nurse in charge and recording every action in the notes.'
   it('keeps shorter duties on a second attempt', () => {
-    const shorter = 'Prepared samples for the analyser and logged each one in the laboratory system.'
+    const shorter = 'Prepared samples for the analyser and logged each one.'
     expect(cleanDuties([shorter])).toEqual([])
     expect(cleanDuties([shorter], 8)).toEqual([shorter])
     expect(cleanDuties([long])).toEqual([long])
