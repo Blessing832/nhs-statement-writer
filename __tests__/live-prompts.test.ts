@@ -174,3 +174,17 @@ describe('counting figures', () => {
     expect(countFigures('Band 3, Level 3 Diploma, since 2022. I logged 24 samples by 09:15 and spun them at 3000 rpm for 10 minutes.')).toBe(4)
   })
 })
+
+import { cleanDuties } from '../lib/claude'
+describe('duties list', () => {
+  const long = 'Delivered personal care to patients on the ward each shift, escalating changes in condition to the nurse in charge and recording every action in the notes.'
+  it('keeps shorter duties on a second attempt', () => {
+    const shorter = 'Prepared samples for the analyser and logged each one in the laboratory system.'
+    expect(cleanDuties([shorter])).toEqual([])
+    expect(cleanDuties([shorter], 8)).toEqual([shorter])
+    expect(cleanDuties([long])).toEqual([long])
+  })
+  it('asks for the duties list at the end of every request', () => {
+    expect(getLivePrompts().sections.find(s => s.id === 'request')!.text).toContain('PREVIOUS ROLE DUTIES list')
+  })
+})

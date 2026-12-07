@@ -377,6 +377,7 @@ export function buildV3UserPrompt(
     : `Body (continuous prose): about ${bodyWords.toLocaleString('en-GB')} words`)
   budgetLines.push('Body paragraphs: 60 to 130 words each, with lengths that vary')
   budgetLines.push('Motivation, one trust value and closing: ONE final paragraph of about 110 words, ending with "Thank you." There is no separate values or closing paragraph.')
+  budgetLines.push('AFTER THE STATEMENT: write ===NOTES=== and the full PREVIOUS ROLE DUTIES list (exactly 7 duties, each over 25 words). The list is required every time, even when you have nothing else to note.')
   budgetLines.push(`TOTAL TARGET: ${targetWords.toLocaleString('en-GB')} words (hard limit 1,400)`)
   budgetLines.push(`MINIMUM: ${Math.round(targetWords * 0.9).toLocaleString('en-GB')} words. A shorter statement is rejected. Give every confirmed criterion its own full example (the situation, the measurements, the tool, the steps in order, who was told, the outcome) instead of a single line.`)
   budgetLines.push('When few criteria are confirmed, use the spare words to build fuller scenarios for them. Do not shorten the statement.')
@@ -999,10 +1000,10 @@ async function enforceAnswerLimit(answer: string, requirements: string[], model:
 
 // A duty is a full sentence. Drop heading lines such as "(Victory Medical Centre):" and strip
 // any bracketed employer tag from the front of a duty.
-export function cleanDuties(list: string[]): string[] {
+export function cleanDuties(list: string[], minWords = 12): string[] {
   return list
     .map(d => d.trim().replace(/^\(\s*[^)]{2,100}\)\s*:?\s*/, '').replace(/^\*+|\*+$/g, '').trim())
-    .filter(d => d.split(/\s+/).filter(Boolean).length >= 12 && !/:\s*$/.test(d))
+    .filter(d => d.split(/\s+/).filter(Boolean).length >= minWords && !/:\s*$/.test(d))
 }
 
 // Safety net: the duties list normally comes with the writer's notes, but if the notes are
@@ -1011,9 +1012,8 @@ async function generatePreviousRoleDuties(client: Client, jobData: ScrapeResult,
   const msg = await anthropic.messages.create({
     model,
     max_tokens: 1800,
-    temperature: 0.7,
+    temperature: 0.5,
     system: DUTIES_SYSTEM,
-    ...FAST_STEP,
     messages: [{
       role: 'user',
       content: dutiesUser({ jobTitle: jobData.jobTitle, organisation: jobData.organisation, previousTitle: previousRole?.title || jobData.jobTitle, speciality: previousRole?.speciality, candidateBlock: candidateBlockForQuestions(client) }),
@@ -1515,15 +1515,24 @@ async function generateParallelV3(
   if (parsedNotes.previousRoleDuties.length > 0) {
     previousRoleDuties = cleanDuties(parsedNotes.previousRoleDuties)
   }
+  // The duties list normally comes with the writer's notes. Some models leave the notes out, so when fewer than 5
+  // came back the list is written separately, in parallel with the polishing steps, with one second attempt.
+  let dutiesFallback: Promise<string[]> | null = null
   if (previousRoleDuties.length < 5) {
     console.warn(`V3_DUTIES_FALLBACK notes gave ${previousRoleDuties.length} duties; generating the list separately`)
-    try {
-      const generated = await generatePreviousRoleDuties(client, jobData, generationModel, { title: options.previousJobTitle, speciality: options.previousSpeciality })
-      const cleaned = cleanDuties(generated).slice(0, 7)
-      if (cleaned.length >= 5) previousRoleDuties = cleaned
-    } catch (err) {
-      console.warn('V3_DUTIES_FALLBACK failed (non-fatal):', err instanceof Error ? err.message : err)
-    }
+    dutiesFallback = (async () => {
+      let best: string[] = []
+      for (let attempt = 0; attempt < 2 && best.length < 5; attempt++) {
+        try {
+          const generated = await generatePreviousRoleDuties(client, jobData, generationModel, { title: options.previousJobTitle, speciality: options.previousSpeciality })
+          const cleaned = cleanDuties(generated, attempt === 0 ? 12 : 8).slice(0, 7)
+          if (cleaned.length > best.length) best = cleaned
+        } catch (err) {
+          console.warn(`V3_DUTIES_FALLBACK attempt ${attempt + 1} failed:`, err instanceof Error ? err.message : err)
+        }
+      }
+      return best
+    })()
   }
 
   // ── Basic cleaning ─────────────────────────────────────────────────────────
@@ -1621,6 +1630,12 @@ async function generateParallelV3(
     )
     statement = `${statement}\n\nApplication Questions\n\n${answers}`
   }
+
+  if (dutiesFallback) {
+    const got = await dutiesFallback
+    if (got.length > previousRoleDuties.length) previousRoleDuties = got
+  }
+  console.log(`V3_DUTIES count=${previousRoleDuties.length} source=${dutiesFallback ? 'fallback' : 'notes'}`)
 
   // Final word count log — warn if over limit but never fail generation for a small overage
   const finalWc = countWordsV3(statement)

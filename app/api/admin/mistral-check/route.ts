@@ -104,6 +104,7 @@ async function pipelineTest() {
     const g = await Promise.race([run, timeout])
     result.writeSeconds = Math.round((Date.now() - stamp) / 100) / 10
     result.words = g.statement.split(/\s+/).filter(Boolean).length
+    result.duties = g.previousRoleDuties.length
     const t2 = Date.now()
     try {
       if (g.analysis) await runNHSV3Pipeline(g.statement, g.analysis, client, { title: 'Care Assistant', speciality: 'Emergency care' })
