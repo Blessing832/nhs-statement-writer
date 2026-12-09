@@ -717,6 +717,7 @@ function LivePromptsPanel({ token }: { token: string }) {
   const [copied, setCopied] = useState<string | null>(null)
   const [check, setCheck] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
+  const [texts, setTexts] = useState<Array<{ model: string; text: string }>>([])
 
   useEffect(() => {
     fetch('/api/admin/live-prompts', { headers: { 'x-admin-token': token } })
@@ -730,10 +731,17 @@ function LivePromptsPanel({ token }: { token: string }) {
 
   const groups = Array.from(new Set(data.sections.map((x) => x.group)))
   const runCheck = async (full: boolean | 'pipeline' | 'compare' = false) => {
-    setChecking(true); setCheck(null)
+    setChecking(true); setCheck(null); setTexts([])
     try {
       const r = await fetch(full === 'compare' ? '/api/admin/mistral-check?full=3' : full === 'pipeline' ? '/api/admin/mistral-check?full=2' : full ? '/api/admin/mistral-check?full=1' : '/api/admin/mistral-check', { method: 'POST', headers: { 'x-admin-token': token } })
-      setCheck(JSON.stringify(await r.json(), null, 2))
+      const data = await r.json()
+      // Full statements from the model comparison are shown as readable text below the numbers.
+      const texts: Array<{ model: string; text: string }> = Array.isArray(data?.results)
+        ? data.results.filter((x: { text?: string }) => x.text).map((x: { model: string; text: string }) => ({ model: x.model, text: x.text }))
+        : []
+      if (Array.isArray(data?.results)) data.results = data.results.map((x: Record<string, unknown>) => { const { text, ...rest } = x; void text; return rest })
+      setCheck(JSON.stringify(data, null, 2))
+      setTexts(texts)
     } catch (e) { setCheck(e instanceof Error ? e.message : 'Check failed') }
     setChecking(false)
   }
@@ -764,6 +772,12 @@ function LivePromptsPanel({ token }: { token: string }) {
           </div>
         </div>
         {check && <pre className="mt-3 text-xs font-mono text-gray-800 whitespace-pre-wrap max-h-80 overflow-y-auto">{check}</pre>}
+        {texts.map((t) => (
+          <details key={t.model} className="mt-3 border border-gray-200 rounded-md">
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-gray-800">{t.model}: read the statement</summary>
+            <p className="px-3 pb-3 text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{t.text}</p>
+          </details>
+        ))}
       </div>
       {groups.map((g) => (
         <div key={g} className="space-y-3">

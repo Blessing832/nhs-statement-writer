@@ -166,13 +166,26 @@ async function compareModels() {
         words: text.split(/\s+/).filter(Boolean).length, outputTokens: j.usage?.completion_tokens, finish: j.choices?.[0]?.finish_reason,
         thinking: Array.isArray(c) && c.some((x: { type?: string }) => x.type === 'thinking'),
         start: text.slice(0, 160),
+        text,
       }
     } catch (e) {
       return { model, ok: false, seconds: Math.round((Date.now() - t) / 100) / 10, error: e instanceof Error ? e.message.slice(0, 250) : 'failed' }
     }
   }
-  const results = await Promise.all(models.map(one))
-  return { ok: results.some(r => r.ok), summary: 'Same writing request sent to each model at once. Pick one that finishes in well under 60 seconds and writes about 1,300 words.', results }
+  const claude = async () => {
+    const t = Date.now()
+    const model = process.env.GENERATION_MODEL || 'claude-sonnet-4-6'
+    try {
+      const a = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY as string })
+      const m = await a.messages.create({ model, max_tokens: 4096, temperature: 1.0, system, messages: [{ role: 'user', content: request }] }, { timeout: 250000 })
+      const text = m.content[0]?.type === 'text' ? m.content[0].text : ''
+      return { model: `${model} (Opic)`, ok: text.trim().length > 0, seconds: Math.round((Date.now() - t) / 100) / 10, words: text.split(/\s+/).filter(Boolean).length, outputTokens: m.usage?.output_tokens, finish: m.stop_reason, thinking: false, start: text.slice(0, 160), text }
+    } catch (e) {
+      return { model: `${model} (Opic)`, ok: false, seconds: Math.round((Date.now() - t) / 100) / 10, error: e instanceof Error ? e.message.slice(0, 250) : 'failed' }
+    }
+  }
+  const results = await Promise.all([...models.map(one), claude()])
+  return { ok: results.some(r => r.ok), summary: 'The same writing request sent to each model at once, with the full text below so you can compare how each one sounds. Pick one that finishes in well under 60 seconds and reads like a person wrote it.', results }
 }
 
 export async function POST(req: NextRequest) {

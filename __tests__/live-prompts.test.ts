@@ -296,3 +296,22 @@ describe('cover-letter lines, award claims and cannula', () => {
     expect(findUnbackedCompetencies(['I retrieved a 16G cannula.'], 'Venepuncture and cannulation training')).toEqual([])
   })
 })
+
+import { findRepeatedOpeners } from '../lib/sanitize-statement'
+describe('human voice', () => {
+  const para = (start: string) => `${start} the ward was busy and I checked each patient in turn, wrote their readings on the chart and told the nurse in charge about the two who looked unwell before I went on my break.`
+  it('finds paragraphs that open like an earlier one', () => {
+    const text = [para('I work as a healthcare assistant and'), para('During a morning shift'), para('During a night shift'), para('On one afternoon'), para('On one weekend'), 'I am applying because of a placement I did years ago.'].join('\n\n')
+    expect(findRepeatedOpeners(text).length).toBe(2)
+  })
+  it('does not flag varied openings', () => {
+    const text = [para('I work as an HCA and'), para('By ten o\'clock'), para('Mr H had been on the ward four days and'), para('During a night shift'), 'Closing paragraph here with some words in it for the test to ignore.'].join('\n\n')
+    expect(findRepeatedOpeners(text)).toEqual([])
+  })
+  it('the writer prompt carries the voice examples and the opener rule', () => {
+    const w = getEnglandWalesV3Prompt()
+    expect(w).toContain('THE SOUND TO AIM FOR')
+    expect(w).toContain('Mr H had been on the ward four days')
+    expect(w).toContain('open no more than one paragraph with "During" or "On one"')
+  })
+})

@@ -211,3 +211,25 @@ export function hasScene(answer: string): boolean {
 export function isFactualRequirement(text: string): boolean {
   return /\b(registered|registration|NMC|HCPC|GMC|licen[cs]e|DBS|degree|diploma|certificate|qualification|GCSE|NVQ|apprenticeship)\b/i.test(text)
 }
+
+// Paragraphs that start the same way as an earlier paragraph ("During a...", "On one..."). Returns the first sentence
+// of each later repeat, so it can be reworded. The opening paragraph and the closing are left alone.
+export function findRepeatedOpeners(text: string): string[] {
+  const paras = text.split(/\n\s*\n/).map(p => p.trim()).filter(p => p && !/^thank you\.?$/i.test(p))
+  const out: string[] = []
+  const seen = new Map<string, number>()
+  const key = (p: string) => p.split(/\s+/).slice(0, 2).join(' ').toLowerCase().replace(/[^a-z ]/g, '')
+  paras.slice(1, -1).forEach(p => {
+    if (p.split(/\s+/).length < 30) return
+    const k = key(p)
+    const first = k.split(' ')[0]
+    const generic = ['during', 'on one', 'on a', 'one morning', 'one day', 'when i'].includes(first) || ['on one', 'on a'].includes(k)
+    const id = generic ? first : k
+    seen.set(id, (seen.get(id) ?? 0) + 1)
+    if ((seen.get(id) ?? 0) >= 2) {
+      const sentence = (p.match(/[^.!?]+[.!?]+/) ?? [p])[0].trim()
+      out.push(sentence)
+    }
+  })
+  return out
+}

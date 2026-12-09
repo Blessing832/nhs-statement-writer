@@ -420,7 +420,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { findRepeatedOpeners, hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
 import { QUESTION_LONGER_NOTE, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, answerBudgetFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
@@ -577,6 +577,11 @@ async function applyV3WordFilter(
       flag(last, V3_TELL_DESCRIPTIONS['ability-ending'])
     }
   })
+
+  // Paragraphs that open the same way as an earlier one read like a template.
+  for (const sentence of findRepeatedOpeners(statement)) {
+    flag(sentence, 'opening the paragraph the same way as an earlier paragraph (start with the person, the thing that happened or the time instead)')
+  }
 
   // Only one sentence in the statement may start with an -ing word.
   const NOT_GERUND = /^(during|morning|evening|nursing|something|anything|everything|nothing|following|including|regarding|according|beginning|building|ceiling|training)$/i

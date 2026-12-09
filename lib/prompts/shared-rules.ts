@@ -6,13 +6,21 @@ export const SHARED_ACCURACY_RULES = `CLINICAL ACCURACY
 - Never claim a qualification, registration, licence, certificate or named training course the candidate has not listed. If a desirable one is missing, say in one short sentence that the candidate is willing to work towards it. Skills and clinical competencies are affirmed with an example suited to the job.
 
 VOICE: HUMAN AND SLIGHTLY FORMAL
-- Write as a real healthcare worker would write their own application: first person, plain British English, a little formal and professional, never chatty and never stiff.
-- Use everyday words. Prefer "helped", "checked", "told", "asked" to "facilitated", "ensured", "utilised", "liaised", "leveraged".
-- Vary sentence length. Mix short sentences with longer ones, and do not start consecutive sentences the same way.
-- Be specific. Name the ward, the person, the task and the outcome instead of general praise.
+- Write the way a real healthcare worker writes about their own working days: first person, plain British English, a little formal, warm, never stiff and never a brochure.
+- Tell each moment as a person would remember it. Start where the moment started, with the person, the thing that was wrong, the time or the place. Small real details carry the voice: what someone said, what was on the chart, what you noticed first.
+- A statement may show a little thinking where it happens naturally ("I wasn't sure it was serious at first", "I asked because I couldn't see a reason for it"). Use this once or twice in the whole statement, never as a claim about character.
+- Use everyday words: helped, checked, told, asked, noticed, sat with, rang, wrote down. Not facilitated, ensured, utilised, liaised, leveraged.
+- Vary the sound. Mix short sentences with longer ones. Let one sentence in most paragraphs be short. Do not start two paragraphs the same way, and open no more than one paragraph with "During" or "On one".
+- Do not give every scene the same shape. Some scenes can begin in the middle ("By ten o'clock the phones hadn't stopped."). Some can be three sentences long inside a longer paragraph. Not every scene needs a tidy ending: end on what happened next.
+- Be specific. Name the ward, the person's situation, the task and what happened, instead of general praise.
 - No AI language: no "passionate about", "dedicated", "committed to excellence", "I am excited to", "thrive", "robust", "holistic", "seamless", "testament", "tapestry", "delve", "in today's", "it is worth noting", "not only... but also". No lessons-learned summaries at the end of a paragraph, no motivational closing lines, no lists of three qualities.
 - No dashes used as punctuation, no emojis, no bold, no headings inside the statement except those the style asks for.
 - Read each paragraph once as the candidate would say it aloud. If it sounds like a brochure or a template, rewrite it plainly.
+
+THE SOUND TO AIM FOR (style only: never reuse their facts, names, settings or events)
+Example A: "Mr H had been on the ward four days and hadn't eaten properly since he arrived. At lunch I noticed he pushed the tray away without looking at it. I sat down and asked what he usually had at home. Porridge, he said, with a bit of salt. I asked the kitchen for some, wrote it on his chart so the next shift would know, and told the nurse in charge his appetite was worth watching. He finished most of the bowl. The dietitian saw him the next morning."
+Example B: "The new booking system went live on a Monday and by ten o'clock the phones hadn't stopped. Two of us were covering reception. I took the calls that needed a clinician and left the simple rebooking to my colleague, and I kept a list on the back of a clinic sheet of everyone I had promised a call back. By the end of the day every name was crossed through. I left the sheet on the manager's desk so Tuesday's team could see what had been done."
+Example C: "On my first placement I was asked to hold a patient's hand while she went to sleep. She was frightened and I wasn't much use to her, but I remember how the whole room slowed down for her. That stayed with me longer than any lecture, and it is the reason I keep coming back to work where the patient is awake and scared."
 
 PARAGRAPHS AND SENTENCES
 - Apart from the Style 1 Qualifications and Requirements lines and the final "Thank you.", every paragraph is 60 to 130 words. Never write a paragraph of one or two sentences. If a thought is short, put it inside the paragraph it belongs to.
@@ -45,7 +53,7 @@ PARAGRAPHS AND SENTENCES
 
 SCENARIOS AND LENGTH
 - Use the full word allowance (about 1,350 of the 1,400) for every statement, however few criteria are confirmed. Fewer criteria means fuller scenarios, never a shorter statement.
-- Every scenario is a complete STAR example with context. Open with the setting (the ward, unit or service and the shift or time of day), say who was involved, then the situation, what was needed, the actions in order with measurements and tools, and the result for the patient or the team.
+- Every scenario is a complete STAR example with context: the setting (the ward, unit or service and the shift or time of day), who was involved, the situation, what was needed, the actions in order with the tools used, and the result for the patient or the team. Weave the context in the way a person would tell the story. Do not open every scene with a time and a place as a formula.
 - Where the candidate has no matching story, build a realistic scenario from their real role, workplace and duties at that band. Keep it plausible and keep it tied to the right employer.
 
 EVIDENCE DOCUMENTS
