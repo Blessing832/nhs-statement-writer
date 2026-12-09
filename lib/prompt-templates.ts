@@ -4,10 +4,14 @@
 
 // The most words allowed in the answer to each specific application question.
 export const ANSWER_WORD_LIMIT = 150
-// A question with more than 3 points to address may run longer.
-export const ANSWER_WORD_LIMIT_MANY = 400
-export const MANY_POINTS_FROM = 4
-export const answerLimitFor = (requirementCount: number) => (requirementCount >= MANY_POINTS_FROM ? ANSWER_WORD_LIMIT_MANY : ANSWER_WORD_LIMIT)
+// A question with one requirement is held to 150 words. A question with two or more requirements has no word limit:
+// it is answered broadly and in full, with a scenario and the evidence for each main requirement.
+export const MANY_POINTS_FROM = 2
+export const WORDS_PER_REQUIREMENT = 140
+// null means no limit.
+export const answerLimitFor = (requirementCount: number): number | null => (requirementCount >= MANY_POINTS_FROM ? null : ANSWER_WORD_LIMIT)
+// How many words to plan for when sizing the reply (guidance, not a cap).
+export const answerBudgetFor = (requirementCount: number): number => (requirementCount >= MANY_POINTS_FROM ? requirementCount * WORDS_PER_REQUIREMENT : ANSWER_WORD_LIMIT)
 
 export const WORD_FILTER_SYSTEM =
   'You are a precise text editor. You make a statement read like a real healthcare worker wrote it.'
@@ -29,7 +33,7 @@ export function questionShortenUser(limit: number, requirements: string[], answe
   return `Shorten this answer to at most ${limit} words, not counting the heading line. Keep the facts, the first person voice and plain British English. Keep a plain mention, using its own key words, of every requirement below. Cut adjectives, repetition and any reflection that is not needed. Keep the two short paragraphs if there are two.\n\nREQUIREMENTS\n${requirements.map((r, k) => `R${k + 1}. ${r}`).join('\n')}\n\nANSWER\n${answer}`
 }
 
-export const QUESTION_REPAIR_SUFFIX = `\n\nYou are now repairing ONE answer that left out some requirements. Return the complete corrected answer, starting with its "Question N:" heading line, and nothing else. Keep what already works. For each missing requirement add one plain sentence, using its own key words: a real example from CANDIDATE if there is one, otherwise the closest real duty, or a short willingness-to-learn sentence for a skill or qualification the candidate has not listed. Invent nothing. The whole answer must stay within the word limit for this question, not counting the heading line: 150 words, or 400 words when the question has more than 3 requirements.`
+export const QUESTION_REPAIR_SUFFIX = `\n\nYou are now repairing ONE answer that left out some requirements. Return the complete corrected answer, starting with its "Question N:" heading line, and nothing else. Keep what already works. For each missing requirement add one plain sentence, using its own key words: a real example from CANDIDATE if there is one, otherwise the closest real duty, or a short willingness-to-learn sentence for a skill or qualification the candidate has not listed. Invent nothing. The whole answer must stay within its limit, not counting the heading line: 150 words when the question has one requirement, and no limit when it has two or more.`
 
 export const DUTIES_SYSTEM =
   'You write the "previous role duties" list for an NHS job application. Reply with JSON only.'
@@ -167,3 +171,5 @@ Return {"paragraph":"<the new paragraph>"}`
 export const QUESTION_SCENE_NOTE = `\n\nTHIS ANSWER HAS NO SCENE. It lists duties or makes claims. Rewrite it so that each main requirement is answered by one complete STAR scene told in the first person: the situation (where, when, who), the task, the actions in order with the tool or equipment and who was told, and the result. Use only real details from CANDIDATE, or the closest realistic scene from the candidate's real role, workplace and duties. Remove "my responsibilities included" lists and any closing sentence about commitment or about meeting the requirements. Keep every requirement named in plain words.`
 
 export const QUESTION_CLAIMS_NOTE = `\n\nREMOVE OR REPLACE THESE SENTENCES (they state a claim or sum up what the example shows; end on what happened instead):`
+
+export const QUESTION_LONGER_NOTE = (words: number, aim: number) => `\n\nTHIS ANSWER IS TOO THIN (${words} words). This question has several requirements and no word limit. Rewrite it broadly and in full, about ${aim} words: one complete STAR scene for each main requirement (situation with where, when and who; task; actions in order with the tools used and who was told; result), plus the evidence behind each requirement (the qualification or registration held, dates, the setting, training). Keep everything that is already correct. Use only real details from CANDIDATE, or the closest realistic scene from the candidate's real role and workplace.`

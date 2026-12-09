@@ -68,12 +68,12 @@ describe('150 word question answers', () => {
 
 import { targetWordsFor } from '../lib/claude'
 import { answerLimitFor } from '../lib/prompt-templates'
-describe('longer statements and 400 word answers for many points', () => {
+describe('longer statements, and no word limit when a question has several requirements', () => {
   it('limits answers by number of requirements', () => {
     expect(answerLimitFor(1)).toBe(150)
-    expect(answerLimitFor(3)).toBe(150)
-    expect(answerLimitFor(4)).toBe(400)
-    expect(getEnglandWalesQuestionsPrompt()).toContain('400 words')
+    expect(answerLimitFor(2)).toBeNull()
+    expect(answerLimitFor(5)).toBeNull()
+    expect(getEnglandWalesQuestionsPrompt()).toContain('has NO word limit')
   })
   it('aims for most of the 1,400 word allowance', () => {
     expect(targetWordsFor(null)).toBe(1350)
@@ -266,5 +266,16 @@ describe('question answers tell scenes', () => {
     expect(q).toContain('ONE complete STAR scene')
     expect(q).toContain('my responsibilities included')
     expect(q).toContain('I remain committed to continuous professional development')
+  })
+})
+
+describe('multi-requirement answers are written in full', () => {
+  it('the prompt asks for a scene and evidence per requirement with no cap', () => {
+    const q = getEnglandWalesQuestionsPrompt()
+    expect(q).toContain('has NO word limit')
+    expect(q).toContain('add the evidence that backs each requirement')
+  })
+  it('a thin-answer repair note is available and visible in admin', () => {
+    expect(getLivePrompts().sections.find(s => s.id === 'question-scene')!.text).toContain('TOO THIN')
   })
 })

@@ -9,7 +9,7 @@ import { EXTRACT_SYSTEM } from './extract-criteria'
 import {
   WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX,
   DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser,
-  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, ANSWER_WORD_LIMIT_MANY, EXPAND_SYSTEM, expandUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, FIGURES_SYSTEM, figuresUser, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser,
+  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, EXPAND_SYSTEM, expandUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, FIGURES_SYSTEM, figuresUser, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, QUESTION_LONGER_NOTE, SCENARIO_SYSTEM, scenarioUser,
 } from './prompt-templates'
 import type { Client, ScrapeResult } from './types'
 
@@ -139,9 +139,9 @@ export function getLivePrompts(): { version: { commit: string; message: string }
       writerLine, `${EXPAND_SYSTEM}\n\n---\n\n${expandUser({ words: 900, target: 1350, allowedText: '(candidate profile and confirmed duties)', statement: '(the short statement)' })}`),
     section('question-scene', 'Helper steps', 'Question answer scene repair (added to the repair step)',
       'Added to the repair step when an answer lists duties or makes claims instead of telling a STAR scene, or ends on a claim.',
-      writerLine, `${QUESTION_SCENE_NOTE.trim()}\n\n${QUESTION_CLAIMS_NOTE.trim()}\n- (the sentences found)`),
-    section('question-shorten', 'Helper steps', `Question answer shortener (${ANSWER_WORD_LIMIT} words, or ${ANSWER_WORD_LIMIT_MANY} for questions with more than 3 points)`,
-      `Shortens any application question answer that goes over its limit (${ANSWER_WORD_LIMIT} words, or ${ANSWER_WORD_LIMIT_MANY} when the question has more than 3 points). Anything still over is cut back to whole sentences.`,
+      writerLine, `${QUESTION_SCENE_NOTE.trim()}\n\n${QUESTION_CLAIMS_NOTE.trim()}\n- (the sentences found)\n\n${QUESTION_LONGER_NOTE(190, 700).trim()}`),
+    section('question-shorten', 'Helper steps', `Question answer shortener (${ANSWER_WORD_LIMIT} words, only for questions with one requirement)`,
+      `Shortens an answer to a question with one requirement if it goes over ${ANSWER_WORD_LIMIT} words. Anything still over is cut back to whole sentences. Questions with two or more requirements have no word limit and are never shortened.`,
       'Claude: claude-haiku-4-5-20251001. Mistral quick model.', `${QUESTION_SHORTEN_SYSTEM}\n\n---\n\n${questionShortenUser(ANSWER_WORD_LIMIT, ['(requirement 1)', '(requirement 2)'], 'Question 1: (heading)\n(answer)')}`),
     section('trim', 'Helper steps', 'Paragraph trim',
       'Shortens a paragraph that is over its word limit.',

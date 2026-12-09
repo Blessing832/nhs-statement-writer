@@ -419,7 +419,7 @@ export function buildV3UserPrompt(
 }
 
 import { hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
-import { QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
+import { QUESTION_LONGER_NOTE, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, answerBudgetFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -897,8 +897,8 @@ async function answerQuestionsV3(
     questionBlock,
   ].join('\n')
 
-  const budget = questions.reduce((n, q) => n + answerLimitFor(q.requirements.length), 0)
-  const maxTokens = Math.min(7000, Math.round(budget * 1.7) + 600)
+  const budget = questions.reduce((n, q) => n + answerBudgetFor(q.requirements.length), 0)
+  const maxTokens = Math.min(14000, Math.round(budget * 2) + 800)
 
   const msg = await withRetry(() =>
     anthropic.messages.create({
@@ -936,17 +936,21 @@ async function answerQuestionsV3(
     const { scanBanned } = await import('./bannedWords')
     const claimWords = new Set(['ability-ending', 'summary-claim', 'trait-claim', 'belief-claim', 'claim-phrase', 'claim-ending', 'trust-praise'])
     const claimSentences = Array.from(new Set(scanBanned(answerBody, { all: true }).filter(h => claimWords.has(h.word)).map(h => h.sentence.trim()))).slice(0, 4)
-    if (missing.length === 0 && !noScene && claimSentences.length === 0) return answer
-    console.warn(`V3_QUESTIONS_REPAIR q=${q.number} missing=${missing.length} noScene=${noScene} claims=${claimSentences.length}`)
+    // A question with several requirements has no word limit, so a thin answer is a fault.
+    const bodyWords = answerWords(answerBody)
+    const aimWords = answerBudgetFor(q.requirements.length)
+    const tooThin = limitFor(q) === null && needsScene && bodyWords < q.requirements.length * 90
+    if (missing.length === 0 && !noScene && claimSentences.length === 0 && !tooThin) return answer
+    console.warn(`V3_QUESTIONS_REPAIR q=${q.number} missing=${missing.length} noScene=${noScene} claims=${claimSentences.length} tooThin=${tooThin}`)
     try {
       const fix = await anthropic.messages.create({
         model,
-        max_tokens: Math.round(answerLimitFor(q.requirements.length) * 2) + 400,
+        max_tokens: Math.min(14000, Math.round(answerBudgetFor(q.requirements.length) * 2.4) + 800),
         temperature: 0.7,
         system: `${getEnglandWalesQuestionsPrompt()}${QUESTION_REPAIR_SUFFIX}`,
         messages: [{
           role: 'user',
-          content: `CANDIDATE:\n${candidateBlockForQuestions(client)}\n\nJOB: ${jobData.jobTitle} at ${jobData.organisation}\n\nQUESTION ${q.number}${q.title ? ` (${q.title})` : ''}\n${q.requirements.map((r, k) => `R${k + 1}. ${r}`).join('\n')}\n\n${missing.length ? `REQUIREMENTS MISSING FROM THE ANSWER:\n${missing.map(m => `- ${m}`).join('\n')}` : 'ALL REQUIREMENTS ARE NAMED. Keep them named.'}\n\nCURRENT ANSWER:\n${answer}${noScene ? QUESTION_SCENE_NOTE : ''}${claimSentences.length ? `${QUESTION_CLAIMS_NOTE}\n${claimSentences.map(c => `- ${c}`).join('\n')}` : ''}`,
+          content: `CANDIDATE:\n${candidateBlockForQuestions(client)}\n\nJOB: ${jobData.jobTitle} at ${jobData.organisation}\n\nQUESTION ${q.number}${q.title ? ` (${q.title})` : ''}\n${q.requirements.map((r, k) => `R${k + 1}. ${r}`).join('\n')}\n\n${missing.length ? `REQUIREMENTS MISSING FROM THE ANSWER:\n${missing.map(m => `- ${m}`).join('\n')}` : 'ALL REQUIREMENTS ARE NAMED. Keep them named.'}\n\nCURRENT ANSWER:\n${answer}${noScene ? QUESTION_SCENE_NOTE : ''}${tooThin ? QUESTION_LONGER_NOTE(bodyWords, aimWords) : ''}${claimSentences.length ? `${QUESTION_CLAIMS_NOTE}\n${claimSentences.map(c => `- ${c}`).join('\n')}` : ''}`,
         }],
       } as MessageCreateParamsNonStreaming, { timeout: 120000 })
       const out = fix.content[0]?.type === 'text' ? tidyAnswers(stripLeadingCommentary(fix.content[0].text.trim()).statement) : ''
@@ -957,7 +961,7 @@ async function answerQuestionsV3(
         const [, candBody] = splitHeading(candidate)
         const better =
           stillMissing < missing.length ||
-          (stillMissing === 0 && ((noScene && hasScene(candBody)) || (claimSentences.length > 0 && !claimSentences.some(c => candBody.includes(c)))))
+          (stillMissing === 0 && ((noScene && hasScene(candBody)) || (tooThin && answerWords(candBody) > bodyWords * 1.25) || (claimSentences.length > 0 && !claimSentences.some(c => candBody.includes(c)))))
         if (better && stillMissing <= missing.length) return candidate.replace(/^\W*Question\s+\d+[^\n]*/i, questionHeading(q))
       }
     } catch (err) {
@@ -966,7 +970,7 @@ async function answerQuestionsV3(
     return answer
   }))
 
-  // Hard limit: 150 words per answer, or 400 when the question has more than 3 requirements (the heading line does not count).
+  // Hard limit: 150 words for a question with one requirement (the heading line does not count). Questions with two or more have none.
   const limited = await Promise.all(questions.map((q, i) => enforceAnswerLimit(repaired[i], q.requirements, model, answerLimitFor(q.requirements.length))))
   return limited.join('\n\n')
 }
@@ -998,7 +1002,10 @@ export function cutToWordLimit(body: string, limit: number): string {
   return kept.join('\n\n') || body.split(/\s+/).slice(0, limit).join(' ')
 }
 
-async function enforceAnswerLimit(answer: string, requirements: string[], model: string, limit: number): Promise<string> {
+const limitFor = (q: { requirements: string[] }) => answerLimitFor(q.requirements.length)
+
+async function enforceAnswerLimit(answer: string, requirements: string[], model: string, limit: number | null): Promise<string> {
+  if (limit === null) return answer
   const [heading, body] = splitHeading(answer)
   if (answerWords(body) <= limit) return answer
   let shortened = body

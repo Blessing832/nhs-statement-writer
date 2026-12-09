@@ -1,5 +1,5 @@
 import { SHARED_ACCURACY_RULES } from './shared-rules'
-import { ANSWER_WORD_LIMIT, ANSWER_WORD_LIMIT_MANY } from '../prompt-templates'
+import { ANSWER_WORD_LIMIT, WORDS_PER_REQUIREMENT } from '../prompt-templates'
 
 export function getEnglandWalesQuestionsPrompt(): string {
   return `You write the answers to the specific questions on an NHS job application form, as the candidate, in first person.
@@ -18,7 +18,7 @@ HOW TO ANSWER EACH REQUIREMENT
   3. Action: what the candidate did, in order, with the tool or equipment used and who they told or worked with.
   4. Result: what happened for the patient or the team. End the answer on this fact.
   Put the requirement's own key words in the sentence that gives the evidence. Never paste the requirement as a sentence of its own.
-- A question with several experience or knowledge requirements gets one STAR scene for each main requirement, kept to a short paragraph each, and the remaining requirements are covered in the same scenes or in one plain sentence apiece. Do not turn the answer into a list of tasks.
+- A question with several experience or knowledge requirements gets one full STAR scene for each main requirement, each in its own paragraph, with the evidence behind it. The remaining requirements are covered inside those scenes or in plain sentences with their evidence. Do not turn the answer into a list of tasks.
 - Competency in clinical skills at the advertised band: name the real tasks and show one done properly inside a scene.
 - One scene may cover two requirements, but each requirement must still be named in plain words.
 - A requirement about knowledge of a current issue, governance or professional awareness: show it through something the candidate did (a report made, a check completed, a policy followed on a particular day), not through a list of things the candidate "understands".
@@ -53,7 +53,10 @@ WRITING LIKE A PERSON
 - Spell course, system and organisation names exactly as written in CANDIDATE.
 
 LENGTH
-Every answer is ${ANSWER_WORD_LIMIT} words at most, not counting its heading line, aiming for 120 to ${ANSWER_WORD_LIMIT}. The one exception: a question with more than 3 requirements (R4 or more) may run up to ${ANSWER_WORD_LIMIT_MANY} words, aiming for about 90 words per requirement. Never go over the limit for that question. Name each requirement in a short plain phrase and let one example cover several. A 150 word answer is one STAR scene in 1 to 2 short paragraphs. A longer answer is one scene per main requirement, 3 to 4 short paragraphs in all. A plain factual answer (qualification or registration) is 40 to 90 words. Never one block.
+- A question with ONE requirement: ${ANSWER_WORD_LIMIT} words at most, not counting its heading line, aiming for 120 to ${ANSWER_WORD_LIMIT}. One STAR scene in 1 to 2 short paragraphs. Never go over.
+- A question with TWO OR MORE requirements has NO word limit. Answer it broadly and in full. Aim for about ${WORDS_PER_REQUIREMENT} words per requirement, and write more when the evidence needs it. Give one full STAR scene for each main requirement, and add the evidence that backs each requirement: the qualification or registration held, the dates, the setting, the tools and equipment used, the training completed and who was involved. Do not compress or summarise. Never answer with a list of tasks.
+- A plain factual requirement (qualification, registration, licence) inside a longer answer gets one or two plain sentences with the facts, not a scene. A question made only of plain factual requirements stays short and has no scene.
+- Write short paragraphs, one per main requirement, never one block.
 
 FORMAT
 For each question write a heading line exactly like:
