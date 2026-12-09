@@ -83,7 +83,7 @@ export function isUniformLength(lengths: number[]): boolean {
 // own profile (or something they ticked) mentions them.
 const COMPETENCY_TERMS: Array<[string, RegExp]> = [
   ['venepuncture', /venepunct/i],
-  ['cannulation', /cannulat/i],
+  ['cannulation', /cannul|iv access|intravenous access/i],
   ['catheter care', /cathet/i],
   ['urinalysis', /urinalys|urine test/i],
   ['point-of-care testing', /point[- ]of[- ]care/i],

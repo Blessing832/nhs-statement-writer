@@ -279,3 +279,20 @@ describe('multi-requirement answers are written in full', () => {
     expect(getLivePrompts().sections.find(s => s.id === 'question-scene')!.text).toContain('TOO THIN')
   })
 })
+
+describe('cover-letter lines, award claims and cannula', () => {
+  const w = (t: string) => scanBanned(t, { all: true }).map(h => h.word)
+  it('flags cover-letter and claim lines from the theatre statement', () => {
+    expect(w('I am excited to bring my skills and dedication to your team.')).toContain('ai-word')
+    expect(w('I role-model the 6Cs in my practice.')).toContain('ai-word')
+    expect(w('I am aware of the National 6C campaign and integrate these values.')).toContain('ai-word')
+    expect(w('I ensured every patient, regardless of background, received the same care.')).toContain('claim-phrase')
+    expect(w('This teamwork was recognised, and I was awarded for my contributions.')).toContain('award-claim')
+  })
+  it('catches a cannula in a scene when the candidate never listed one', async () => {
+    const { findUnbackedCompetencies } = await import('../lib/sanitize-statement')
+    const hits = findUnbackedCompetencies(['I retrieved a 16G cannula and inserted it on the first attempt.'], 'Theatre scrub practitioner, ILS, BLS')
+    expect(hits[0]?.terms).toContain('cannulation')
+    expect(findUnbackedCompetencies(['I retrieved a 16G cannula.'], 'Venepuncture and cannulation training')).toEqual([])
+  })
+})

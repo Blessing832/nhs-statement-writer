@@ -35,6 +35,11 @@ PARAGRAPHS AND SENTENCES
 - Never name an equipment brand or model (Hettich, Roche Cobas, Sysmex), a laboratory or software system, an accreditation or standard (UKAS, ISO), or a technique (PCR, mass spectrometry) unless CANDIDATE or the JOB advert names it. Write "the centrifuge", "the analyser" and "the laboratory system" instead.
 - Never write a sentence that repeats a person specification phrase as what the example "provided", "highlighted" or "required" ("This experience provided evidence of training and development...", "The process highlighted my manual dexterity..."). End on what happened.
 - Never write "I have extensive experience of...". Give one moment instead.
+- Never write "I am excited to bring my skills and dedication to your team", "I role-model...", "I am aware of..." or "a solid foundation". These are cover-letter lines.
+- An availability or flexibility statement ("willing to work across all theatre areas, shifts or sites") goes in a body paragraph with a real example, never in the final paragraph.
+- The final paragraph must hold a personal reason for wanting this service, taken from the candidate's own history, and one plain fact about the organisation from the advert. A final paragraph made only of claims about values or commitment fails.
+- Where the job needs a clinical procedure that only some roles perform (cannulation, catheterisation, prescribing), put it in a scene only when CANDIDATE or a confirmed duty lists it, and only when that role would really do it. A scrub practitioner does not cannulate while scrubbed in.
+- Never add an award, a specialist technology (robotic surgery) or an improvement project that is not in CANDIDATE or the advert. Never write "I was awarded...". A workplace change that "was adopted as standard practice" needs a real detail from CANDIDATE.
 - Never use "seamless", "tangibly", "eager to contribute", "meticulous" or "high standards of".
 - Never write a sentence about a belief or a trait, such as "Respect has guided my practice" or "my diplomatic approach kept working relationships smooth". Show the moment instead.
 

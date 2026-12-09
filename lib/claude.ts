@@ -468,6 +468,7 @@ export const V3_TELL_DESCRIPTIONS: Record<string, string> = {
   'form-line': 'a form-style line (write a plain sentence such as "I hold a Level 3 Diploma in Health and Social Care.")',
   'triple-list': 'a list of three qualities (name two things, or one with a fact)',
   'ability-ending': 'a sentence telling the reader what the example shows about the candidate (delete it and end the paragraph on what happened)',
+  'award-claim': 'an award or recognition that is not in the candidate\'s details (remove it)',
   'ai-word': 'a word that sounds machine-written (replace it with a plain word, or cut it)',
   'trait-claim': 'a trait claim ("my flexibility allowed..."); replace it with one short moment that shows it, or cut it',
   'claim-phrase': 'a claim stated as a habit (replace it with what the candidate did in one real situation)',
@@ -514,6 +515,8 @@ async function applyV3WordFilter(
   const staticHits = scanBanned(statement, { all: true })
     .filter(h => !V3_ORDINARY_NHS_WORDS.has(h.word))
     .filter(h => !inCriterion(h.found) && !inCriterion(h.word))
+    // An award is fine when the candidate's own details mention one.
+    .filter(h => h.word !== 'award-claim' || !/\b(award|awarded|recognition|commend|nominat)/i.test(ctx.allowedText ?? ''))
 
   const sentences = statement.match(/[^.!?]+[.!?]*/g) || []
   const flagged = new Map<string, Set<string>>() // sentence -> what to avoid
