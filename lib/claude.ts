@@ -237,6 +237,8 @@ export function buildV3UserPrompt(
     previousJobTitle?: string
     previousSpeciality?: string
     confirmedCriteria?: ConfirmedCriteria
+    // When the request began, so slow steps before the writer (reading the advert) count against the time budget.
+    startedAt?: number
   },
   trustIntelText: string | undefined,
   extract: { methods?: Record<string, string>; trustValues?: string[]; confirmation?: Record<string, { ticked: boolean; example?: string }>; duties?: ConfirmedDuty[] } = {}
@@ -1300,6 +1302,8 @@ async function generateParallelV3(
     previousJobTitle?: string
     previousSpeciality?: string
     confirmedCriteria?: ConfirmedCriteria
+    // When the request began, so slow steps before the writer (reading the advert) count against the time budget.
+    startedAt?: number
   },
   style: '1' | '2'
 ): Promise<{
@@ -1313,7 +1317,7 @@ async function generateParallelV3(
   const generationModel = process.env.GENERATION_MODEL || 'claude-sonnet-4-6'
   const appMode = options.applicationMode ?? 'full'
 
-  const startedAt = Date.now()
+  const startedAt = options.startedAt ?? Date.now()
   // Optional steps are skipped once this much time has passed, so a slow writer never runs the request out of time.
   const timeIsShort = () => Date.now() - startedAt > 150_000
   console.log(`V3_START model=${generationModel} mode=${appMode} rawTextLen=${jobData.rawText?.length ?? 'null'}`)
@@ -2256,6 +2260,8 @@ async function generateParallel(
     previousJobTitle?: string
     previousSpeciality?: string
     confirmedCriteria?: ConfirmedCriteria
+    // When the request began, so slow steps before the writer (reading the advert) count against the time budget.
+    startedAt?: number
   },
   region: 'scotland' | 'england-wales',
   style: '1' | '2'
@@ -2633,6 +2639,8 @@ export async function generateStatement(
     previousJobTitle?: string
     previousSpeciality?: string
     confirmedCriteria?: ConfirmedCriteria
+    // When the request began, so slow steps before the writer (reading the advert) count against the time budget.
+    startedAt?: number
   } = {}
 ): Promise<{
   statement: string

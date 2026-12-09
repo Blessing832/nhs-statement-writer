@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { generateStatement } from '@/lib/claude'
+import { generateStatement, detectRegion } from '@/lib/claude'
 import { scrapeJobUrl } from '@/lib/job-scraper'
 import type { Client, ScrapeResult } from '@/lib/types'
 import { verifyAdminToken } from '@/lib/auth'
+import { parseProvider, selectProvider, mistralConfigured } from '@/lib/llm'
+import { stripLeadingCommentary, cleanPunctuation } from '@/lib/sanitize-statement'
 
 export const maxDuration = 300
 
@@ -10,6 +12,18 @@ export async function POST(req: NextRequest) {
   if (!verifyAdminToken(req)) {
     return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
   }
+  // Any failure, including an unexpected one, comes back as a readable message and never as a blank server error.
+  try {
+    return await handle(req)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error'
+    console.error('[quick-write] unexpected error:', message)
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
+
+async function handle(req: NextRequest): Promise<NextResponse> {
+  const routeStartedAt = Date.now()
 
   const {
     name,
@@ -32,12 +46,30 @@ export async function POST(req: NextRequest) {
     regionOverride,
     provider,
     storyGateOverride,
+    previousJobTitle,
+    previousSpeciality,
+    aiProvider,
     q_difficult_situation,
     q_why_trust,
     q_colleagues_say,
     q_proudest_moment,
     q_skills_equipment,
   } = await req.json()
+
+  // The previous job title is compulsory; the speciality is optional. They set how the previous workplace is shown.
+  const cleanField = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '')
+  const prevTitle = cleanField(previousJobTitle)
+  const prevSpeciality = cleanField(previousSpeciality)
+  if (!prevTitle) {
+    return NextResponse.json({ error: 'Please enter the previous job title before generating.' }, { status: 400 })
+  }
+  const chosenProvider = parseProvider(aiProvider)
+  if (chosenProvider === 'mistral' && !mistralConfigured()) {
+    return NextResponse.json({ error: 'Misty is not set up yet. Please choose Opic under Writer option.' }, { status: 400 })
+  }
+  selectProvider(chosenProvider)
+  const previousRoleLine = `PREVIOUS ROLE FOR THIS APPLICATION: describe the candidate's previous workplace (the "Previous" entry in Work history) with the job title "${prevTitle}"${prevSpeciality ? ` in the speciality "${prevSpeciality}"` : ''}. Set the examples there${prevSpeciality ? ' to evidence this speciality' : ' in the speciality of the advertised role'}. Keep the employer name and dates as given, and do not change the current role.`
+  const instructionsWithRole = [typeof instructions === 'string' ? instructions.trim() : '', previousRoleLine].filter(Boolean).join('\n\n')
 
   const hasUrl = !!vacancy_url?.trim()
   const hasText = !!jobDescText?.trim()
@@ -122,7 +154,10 @@ export async function POST(req: NextRequest) {
   // Step 3: Generate the statement
   try {
     const generated = await generateStatement(tempClient, jobData, {
-      instructions,
+      instructions: instructionsWithRole,
+      previousJobTitle: prevTitle,
+      previousSpeciality: prevSpeciality,
+      startedAt: routeStartedAt,
       style: style || '1',
       vacancyUrl: vacancy_url || 'text-paste',
       applicationMode: applicationMode || 'full',
@@ -131,15 +166,23 @@ export async function POST(req: NextRequest) {
       specificQuestions: specificQuestions || undefined,
       rewriteInstruction: rewriteInstruction || undefined,
       previousStatement: previousStatement || undefined,
-      regionOverride: regionOverride || undefined,
+      // Quick Write is for NHS adverts, so anything that is not clearly Scotland uses the England and Wales writer with all the latest rules.
+      regionOverride: regionOverride || (detectRegion(vacancy_url || 'text-paste', jobData.rawText) === 'scotland' ? 'scotland' : 'england-wales'),
       provider: provider === 'copilot' ? 'copilot' : 'claude',
       storyGateOverride: storyGateOverride === true,
     })
 
     const rawStatement = (generated as { rawStatement?: string }).rawStatement ?? undefined
 
+    // Same clean-up as the main writer: no leftover remarks, no dashes.
+    const sanitized = stripLeadingCommentary(generated.statement)
+    if (!sanitized.statement.trim()) {
+      return NextResponse.json({ error: 'The statement could not be written this time. Please try again.' }, { status: 503 })
+    }
+    const finalStatement = cleanPunctuation(sanitized.statement)
+
     return NextResponse.json({
-      statement: generated.statement,
+      statement: finalStatement,
       previousRoleDuties: generated.previousRoleDuties,
       currentRoleDuties: generated.currentRoleDuties,
       analysis: generated.analysis,

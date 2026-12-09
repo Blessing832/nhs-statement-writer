@@ -211,6 +211,7 @@ export async function POST(req: NextRequest) {
       previousJobTitle: prevTitle,
       previousSpeciality: prevSpeciality,
       confirmedCriteria: confirmed ?? undefined,
+      startedAt: routeStartedAt,
       style: style || '1',
       specificQuestions,
       rewriteInstruction,

@@ -3,6 +3,7 @@ import { useState, useRef } from 'react'
 import { useAdminToken } from '@/lib/admin-context'
 import { FileDropZone } from '@/components/FileDropZone'
 import { StatementAnalysis } from '@/lib/types'
+import { AiEngineChoice, useAiChoice } from '@/components/AiEngineChoice'
 
 interface Result {
   statement: string
@@ -171,6 +172,7 @@ ${currDuties}
 
 export default function QuickWritePage() {
   const { token, onLogout } = useAdminToken()
+  const ai = useAiChoice()
 
   const [jobDescText, setJobDescText] = useState('')
   const [regionOverride, setRegionOverride] = useState<'' | 'england-wales' | 'scotland'>('')
@@ -181,6 +183,8 @@ export default function QuickWritePage() {
     qualifications: '',
     skills: '',
     background: '',
+    previousJobTitle: '',
+    previousSpeciality: '',
     vacancy_url: '',
     person_spec: '',
     instructions: '',
@@ -225,10 +229,10 @@ export default function QuickWritePage() {
     const res = await fetch('/api/admin/quick-write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
-      body: JSON.stringify({ ...form, jobDescText: jobDescText || undefined, regionOverride: regionOverride || undefined, specificQuestions: questionsText() || undefined, ...extra }),
+      body: JSON.stringify({ ...form, aiProvider: ai.provider, jobDescText: jobDescText || undefined, regionOverride: regionOverride || undefined, specificQuestions: questionsText() || undefined, ...extra }),
       signal,
     })
-    const data = await res.json().catch(() => ({ error: 'Server error.' }))
+    const data = await res.json().catch(() => ({ error: 'The writer took too long and the connection was cut off. Please try again, or choose the other writer option.' }))
     if (!res.ok) {
       if (res.status === 401) { onLogout(); return null as unknown as Result }
       const errMsg = typeof data.error === 'string' ? data.error : (data.error?.message || data.message || '')
@@ -240,6 +244,7 @@ export default function QuickWritePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    if (!form.previousJobTitle.trim()) { setError('Please enter the previous job title before generating.'); return }
     const hasText = jobDescText.trim().split(/\s+/).filter(Boolean).length >= 40
     const hasUrl = !!form.vacancy_url.trim()
     if (!hasText && !hasUrl) {
@@ -256,10 +261,10 @@ export default function QuickWritePage() {
       const res = await fetch('/api/admin/quick-write', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
-        body: JSON.stringify({ ...form, jobDescText: jobDescText || undefined, regionOverride: regionOverride || undefined, specificQuestions: questionsText() || undefined }),
+        body: JSON.stringify({ ...form, aiProvider: ai.provider, jobDescText: jobDescText || undefined, regionOverride: regionOverride || undefined, specificQuestions: questionsText() || undefined }),
         signal: controller.signal,
       })
-      const data = await res.json().catch(() => ({ error: 'Server error.' }))
+      const data = await res.json().catch(() => ({ error: 'The writer took too long and the connection was cut off. Please try again, or choose the other writer option.' }))
       if (!res.ok) {
         if (res.status === 401) { onLogout(); return }
         const errMsg = typeof data.error === 'string' ? data.error : (data.error?.message || data.message || '')
@@ -514,11 +519,35 @@ export default function QuickWritePage() {
             </div>
 
 
+            {/* Previous job: compulsory */}
+            <div>
+              <p className="block text-sm font-medium text-gray-700 mb-1">
+                Previous job <span className="text-red-500">*</span>
+              </p>
+              <p className="text-xs text-gray-500 mb-2">The job title the previous workplace will show in this statement is required. The speciality is optional: leave it blank to use the speciality of the job being applied for.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="qw-previous-job-title" className="block text-xs font-medium text-gray-600 mb-1">Previous job title</label>
+                  <input id="qw-previous-job-title" type="text" required maxLength={120}
+                    value={form.previousJobTitle} onChange={(e) => { setForm(f => ({ ...f, previousJobTitle: e.target.value })); setError('') }}
+                    placeholder="e.g. Theatre Senior Healthcare Assistant" disabled={loading} className={FIELD_CLASS} />
+                </div>
+                <div>
+                  <label htmlFor="qw-previous-speciality" className="block text-xs font-medium text-gray-600 mb-1">Speciality or unit <span className="text-gray-400 font-normal">(optional)</span></label>
+                  <input id="qw-previous-speciality" type="text" maxLength={120}
+                    value={form.previousSpeciality} onChange={(e) => { setForm(f => ({ ...f, previousSpeciality: e.target.value })); setError('') }}
+                    placeholder="e.g. Operating theatres" disabled={loading} className={FIELD_CLASS} />
+                </div>
+              </div>
+            </div>
+
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-md px-4 py-3">
                 <p className="text-sm text-red-700">{error}</p>
               </div>
             )}
+
+            <AiEngineChoice ai={ai} disabled={loading} />
 
             <button type="submit" disabled={loading}
               className="w-full py-3 text-sm font-semibold text-white rounded-md cursor-pointer disabled:opacity-60 transition-opacity"
