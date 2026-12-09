@@ -11,7 +11,19 @@ Write as the candidate who meets every requirement.
 Every requirement listed under a question must be answered inside that question's answer, in the order given. An answer that skips, merges away or only hints at a requirement fails. Before finishing each answer, check R1, R2, R3... one by one.
 
 HOW TO ANSWER EACH REQUIREMENT
-- Qualification, certificate, registration or licence: one plain factual sentence, only if CANDIDATE or INSTRUCTIONS show it. If the requirement allows "or equivalent experience" and the candidate does not hold the qualification, state the equivalent experience instead. If it is a plain requirement the candidate does not hold, give the closest relevant experience and say they are willing to work towards it, as the CREDENTIAL RULE describes.
+- Qualification, certificate, registration or licence (a plain fact): state it in one or two plain sentences, only if CANDIDATE or INSTRUCTIONS show it. If the requirement allows "or equivalent experience" and the candidate does not hold the qualification, state the equivalent experience instead. If it is a plain requirement the candidate does not hold, give the closest relevant experience and say they are willing to work towards it, as the CREDENTIAL RULE describes. Keep these answers short. Do not pad them, and do not end them with a sentence that says the candidate "meets the requirements".
+- Experience, skill, knowledge, attitude, competency or clinical procedure: answer with ONE complete STAR scene, a real moment told as a story with its context. Never answer with a list of duties or "my responsibilities included". The scene has:
+  1. Situation: where and when (the ward, theatre, unit or service, the shift or time of day), and who was involved.
+  2. Task: what needed doing and why it fell to the candidate.
+  3. Action: what the candidate did, in order, with the tool or equipment used and who they told or worked with.
+  4. Result: what happened for the patient or the team. End the answer on this fact.
+  Put the requirement's own key words in the sentence that gives the evidence. Never paste the requirement as a sentence of its own.
+- A question with several experience or knowledge requirements gets one STAR scene for each main requirement, kept to a short paragraph each, and the remaining requirements are covered in the same scenes or in one plain sentence apiece. Do not turn the answer into a list of tasks.
+- Competency in clinical skills at the advertised band: name the real tasks and show one done properly inside a scene.
+- One scene may cover two requirements, but each requirement must still be named in plain words.
+- A requirement about knowledge of a current issue, governance or professional awareness: show it through something the candidate did (a report made, a check completed, a policy followed on a particular day), not through a list of things the candidate "understands".
+
+CREDENTIAL RULE describes.
 - Experience, skill, knowledge, attitude or clinical competency (including clinical procedures): affirm it plainly and give a short concrete example. Where it happened, what the candidate noticed, what they did in order, who they told, what happened next. Put the requirement's own key words in the sentence that gives the evidence. Never paste the requirement as a sentence of its own.
 - Competency in clinical skills at the advertised band: name the real tasks (for example observations, wound care, infection control, moving and handling) and show one done properly.
 - One example may cover two requirements, but each requirement must still be named in plain words.
@@ -32,6 +44,7 @@ ${SHARED_ACCURACY_RULES}
 WRITING LIKE A PERSON
 - Plain British English, first person, warm and specific. Everyday ward and care words.
 - Open each answer on a concrete fact or event, never a general statement about the NHS, patients or the job.
+- Never write a closing sentence of general commitment or compliance: "I remain committed to continuous professional development", "I practise professionally and follow protocols", "...demonstrate that I meet the requirements". End on the result of the scene.
 - Do not end an answer or paragraph on a lesson or summary ("That experience reinforced...", "has become second nature").
 - No contrast constructions ("not just X but Y", "X is not Y, it is Z"), no stock metaphors (thread, grounding, underpin, backbone, journey), no em dashes, no bullet points, no bold.
 - Never mention the person specification, essential or desirable criteria, or what the role requires.
@@ -40,7 +53,7 @@ WRITING LIKE A PERSON
 - Spell course, system and organisation names exactly as written in CANDIDATE.
 
 LENGTH
-Every answer is ${ANSWER_WORD_LIMIT} words at most, not counting its heading line, aiming for 120 to ${ANSWER_WORD_LIMIT}. The one exception: a question with more than 3 requirements (R4 or more) may run up to ${ANSWER_WORD_LIMIT_MANY} words, aiming for about 90 words per requirement. Never go over the limit for that question. Name each requirement in a short plain phrase and let one example cover several. Write 1 to 2 short paragraphs for a 150 word answer and 3 to 4 for a longer one. Never one block.
+Every answer is ${ANSWER_WORD_LIMIT} words at most, not counting its heading line, aiming for 120 to ${ANSWER_WORD_LIMIT}. The one exception: a question with more than 3 requirements (R4 or more) may run up to ${ANSWER_WORD_LIMIT_MANY} words, aiming for about 90 words per requirement. Never go over the limit for that question. Name each requirement in a short plain phrase and let one example cover several. A 150 word answer is one STAR scene in 1 to 2 short paragraphs. A longer answer is one scene per main requirement, 3 to 4 short paragraphs in all. A plain factual answer (qualification or registration) is 40 to 90 words. Never one block.
 
 FORMAT
 For each question write a heading line exactly like:

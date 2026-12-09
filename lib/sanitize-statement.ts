@@ -196,3 +196,18 @@ export function uncoveredDuties(statement: string, duties: string[]): string[] {
     return hit < Math.max(2, Math.ceil(k.length * 0.4))
   })
 }
+
+// Does an answer tell a moment (a time or occasion plus a patient, shift, procedure or place), or only list duties?
+export function hasScene(answer: string): boolean {
+  const sentences = answer.match(/[^.!?]+[.!?]+/g) ?? []
+  return sentences.some(sn =>
+    /\b(during|on (?:a|one|the)|one (?:morning|afternoon|evening|night|day|shift)|when|while|after|last (?:week|month|year)|once|early one|that (?:morning|day|night|shift))\b/i.test(sn) &&
+    /\b(shift|morning|afternoon|evening|night|day|patient|child|children|service user|resident|procedure|theatre|ward|unit|case|handover|surgeon|doctor|nurse|consent|alarm|family|relative)\b/i.test(sn) &&
+    /\b(I (?:\w+ed|noticed|saw|found|took|made|told|asked|wrote|ran|checked|held|led|put|set|got|spoke|called|read|kept|stopped|paused|reported|escalated))\b/.test(sn)
+  )
+}
+
+// A plain fact requirement (registration, degree, diploma, licence) does not need a scene.
+export function isFactualRequirement(text: string): boolean {
+  return /\b(registered|registration|NMC|HCPC|GMC|licen[cs]e|DBS|degree|diploma|certificate|qualification|GCSE|NVQ|apprenticeship)\b/i.test(text)
+}

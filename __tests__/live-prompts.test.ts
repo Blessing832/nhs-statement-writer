@@ -248,3 +248,23 @@ describe('job duties the statement does not show', () => {
     expect(missing).not.toContain(duties[0])
   })
 })
+
+import { hasScene, isFactualRequirement } from '../lib/sanitize-statement'
+describe('question answers tell scenes', () => {
+  const duties = 'I have practical operating theatre experience as a Theatre Scrub Practitioner. My responsibilities included preparing theatre environments, checking specialist equipment and maintaining sterile fields. I understand current acute NHS priorities, including patient safety and infection prevention.'
+  const scene = 'During a paediatric orthopaedic list on a night shift, I checked the consent form against the theatre list and found the wrong surgical side written down. I told the surgeon and the circulating nurse, the team paused before the first incision, and the form was corrected and signed again.'
+  it('tells a duties list from a scene', () => {
+    expect(hasScene(duties)).toBe(false)
+    expect(hasScene(scene)).toBe(true)
+  })
+  it('does not ask for a scene on a plain registration question', () => {
+    expect(isFactualRequirement('Registered Nurse with current UK NMC Registration')).toBe(true)
+    expect(isFactualRequirement('Operating Theatre experience')).toBe(false)
+  })
+  it('the question prompt demands a STAR scene and bans commitment endings', () => {
+    const q = getEnglandWalesQuestionsPrompt()
+    expect(q).toContain('ONE complete STAR scene')
+    expect(q).toContain('my responsibilities included')
+    expect(q).toContain('I remain committed to continuous professional development')
+  })
+})

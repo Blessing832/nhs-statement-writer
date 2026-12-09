@@ -163,3 +163,7 @@ ${p.statement}
 
 Return {"paragraph":"<the new paragraph>"}`
 }
+
+export const QUESTION_SCENE_NOTE = `\n\nTHIS ANSWER HAS NO SCENE. It lists duties or makes claims. Rewrite it so that each main requirement is answered by one complete STAR scene told in the first person: the situation (where, when, who), the task, the actions in order with the tool or equipment and who was told, and the result. Use only real details from CANDIDATE, or the closest realistic scene from the candidate's real role, workplace and duties. Remove "my responsibilities included" lists and any closing sentence about commitment or about meeting the requirements. Keep every requirement named in plain words.`
+
+export const QUESTION_CLAIMS_NOTE = `\n\nREMOVE OR REPLACE THESE SENTENCES (they state a claim or sum up what the example shows; end on what happened instead):`

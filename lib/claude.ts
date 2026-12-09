@@ -418,8 +418,8 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
-import { SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
+import { hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -929,8 +929,15 @@ async function answerQuestionsV3(
   const repaired = await Promise.all(questions.map(async (q, i) => {
     const answer = blocks[i]
     const missing = verifyCriteriaV3(answer, q.requirements, []).filter(c => !c.found).map(c => c.wording)
-    if (missing.length === 0) return answer
-    console.warn(`V3_QUESTIONS_REPAIR q=${q.number} missing=${missing.length}`)
+    const [, answerBody] = splitHeading(answer)
+    // Experience and knowledge answers must tell a scene; plain registration or qualification answers need not.
+    const needsScene = q.requirements.some(r => !isFactualRequirement(r))
+    const noScene = needsScene && !hasScene(answerBody)
+    const { scanBanned } = await import('./bannedWords')
+    const claimWords = new Set(['ability-ending', 'summary-claim', 'trait-claim', 'belief-claim', 'claim-phrase', 'claim-ending', 'trust-praise'])
+    const claimSentences = Array.from(new Set(scanBanned(answerBody, { all: true }).filter(h => claimWords.has(h.word)).map(h => h.sentence.trim()))).slice(0, 4)
+    if (missing.length === 0 && !noScene && claimSentences.length === 0) return answer
+    console.warn(`V3_QUESTIONS_REPAIR q=${q.number} missing=${missing.length} noScene=${noScene} claims=${claimSentences.length}`)
     try {
       const fix = await anthropic.messages.create({
         model,
@@ -939,14 +946,19 @@ async function answerQuestionsV3(
         system: `${getEnglandWalesQuestionsPrompt()}${QUESTION_REPAIR_SUFFIX}`,
         messages: [{
           role: 'user',
-          content: `CANDIDATE:\n${candidateBlockForQuestions(client)}\n\nJOB: ${jobData.jobTitle} at ${jobData.organisation}\n\nQUESTION ${q.number}${q.title ? ` (${q.title})` : ''}\n${q.requirements.map((r, k) => `R${k + 1}. ${r}`).join('\n')}\n\nREQUIREMENTS MISSING FROM THE ANSWER:\n${missing.map(m => `- ${m}`).join('\n')}\n\nCURRENT ANSWER:\n${answer}`,
+          content: `CANDIDATE:\n${candidateBlockForQuestions(client)}\n\nJOB: ${jobData.jobTitle} at ${jobData.organisation}\n\nQUESTION ${q.number}${q.title ? ` (${q.title})` : ''}\n${q.requirements.map((r, k) => `R${k + 1}. ${r}`).join('\n')}\n\n${missing.length ? `REQUIREMENTS MISSING FROM THE ANSWER:\n${missing.map(m => `- ${m}`).join('\n')}` : 'ALL REQUIREMENTS ARE NAMED. Keep them named.'}\n\nCURRENT ANSWER:\n${answer}${noScene ? QUESTION_SCENE_NOTE : ''}${claimSentences.length ? `${QUESTION_CLAIMS_NOTE}\n${claimSentences.map(c => `- ${c}`).join('\n')}` : ''}`,
         }],
       } as MessageCreateParamsNonStreaming, { timeout: 120000 })
       const out = fix.content[0]?.type === 'text' ? tidyAnswers(stripLeadingCommentary(fix.content[0].text.trim()).statement) : ''
       const outBlock = splitAnswers(out, 1) ?? (out ? [out] : null)
       const candidate = outBlock?.[0]
-      if (candidate && verifyCriteriaV3(candidate, q.requirements, []).filter(c => !c.found).length < missing.length) {
-        return candidate.replace(/^\W*Question\s+\d+[^\n]*/i, questionHeading(q))
+      if (candidate) {
+        const stillMissing = verifyCriteriaV3(candidate, q.requirements, []).filter(c => !c.found).length
+        const [, candBody] = splitHeading(candidate)
+        const better =
+          stillMissing < missing.length ||
+          (stillMissing === 0 && ((noScene && hasScene(candBody)) || (claimSentences.length > 0 && !claimSentences.some(c => candBody.includes(c)))))
+        if (better && stillMissing <= missing.length) return candidate.replace(/^\W*Question\s+\d+[^\n]*/i, questionHeading(q))
       }
     } catch (err) {
       console.warn('V3_QUESTIONS_REPAIR failed (non-fatal):', err instanceof Error ? err.message : err)
