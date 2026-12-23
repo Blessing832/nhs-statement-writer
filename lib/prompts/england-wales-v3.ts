@@ -206,6 +206,8 @@ Include only:
 - Qualifications and certificates: in Style 1 they belong only under Qualifications and Requirements. In Style 2 they appear once, as plain sentences at the end of this opening, and nowhere else. In Style 2 the opening may run to 160 words to hold them.
 - Conditions and procedures only if listed in the job description, maximum 3 in total
 
+Open on one plain sentence about what the candidate does now and what the job is for. Never begin with "I am applying for", "I am writing to" or "After reviewing the job description". Do not state that the experience "aligns" with the role.
+
 Do not include motivation here. Motivation belongs in Part 3.
 
 PART 2 - BODY
@@ -264,6 +266,24 @@ If TRUST values are empty, use the NHS Constitution values:
 - Compassion
 - Improving lives
 - Everyone counts
+
+==================================================
+MIRROR AND MOMENT
+==================================================
+
+Make every criterion easy for a shortlister to find and score, without pasting the person specification.
+
+MIRROR: the first sentence of each body paragraph carries the key words of its main criterion, inside the candidate's own sentence ("I take observations on every shift and record them on the chart", for a criterion about taking and recording observations). It is not the criterion copied out. Never repeat a run of 9 or more words from a criterion. The one exception is an education criterion (GCSE, NVQ, diploma, degree, certificate, "training and development"), which is copied word for word under EDUCATION WORDING.
+
+MOMENT: straight after the mirror sentence, show the criterion through one real moment told in plain steps (the situation, what the candidate did, what happened). The paragraph ends on what happened.
+
+Criteria that naturally overlap may share a paragraph. Each one's key words must still appear in it.
+
+Where a criterion allows "or equivalent", say plainly how the candidate meets it, from the experience or training in CANDIDATE. Never imply the candidate lacks it, and never present a qualification from a different field as the equivalent.
+
+Where a criterion is about recent training or professional development, give it its own plain sentence with the course name and the year exactly as CANDIDATE gives them. If CANDIDATE gives none, do not invent one.
+
+Show feeling through what the candidate did and noticed, never through dramatic language.
 
 ==================================================
 SCENARIO RULE

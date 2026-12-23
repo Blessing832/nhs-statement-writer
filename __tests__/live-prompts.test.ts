@@ -347,3 +347,17 @@ describe('recruiter AI-writing checks', () => {
     expect(w('I used the hoist and helped the patient move to the chair.')).toEqual([])
   })
 })
+
+describe('mirror and moment, "or equivalent" and professional development', () => {
+  it('the writer prompt carries the lighter mirror and the opening rule', () => {
+    const w = getEnglandWalesV3Prompt()
+    expect(w).toContain('MIRROR AND MOMENT')
+    expect(w).toContain('Never repeat a run of 9 or more words from a criterion')
+    expect(w).toContain('Never begin with "I am applying for"')
+    expect(w).toContain('Where a criterion allows "or equivalent"')
+    expect(w).toContain('recent training or professional development')
+  })
+  it('the question writer also knows how to treat "or equivalent"', () => {
+    expect(getEnglandWalesQuestionsPrompt()).toContain('says "or equivalent", write the exact wording')
+  })
+})

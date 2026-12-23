@@ -12,6 +12,7 @@ VOICE: HUMAN AND SLIGHTLY FORMAL
 - Use everyday words: helped, checked, told, asked, noticed, sat with, rang, wrote down. Not facilitated, ensured, utilised, liaised, leveraged.
 - Vary the sound. Mix short sentences with longer ones. Let one sentence in most paragraphs be short. Do not start two paragraphs the same way, and open no more than one paragraph with "During" or "On one".
 - Do not give every scene the same shape. Some scenes can begin in the middle ("By ten o'clock the phones had not stopped."). Some can be three sentences long inside a longer paragraph. Not every scene needs a tidy ending: end on what happened next.
+- Show feeling through what the candidate did and noticed, never through dramatic language or claims about caring.
 - Be specific. Name the ward, the person's situation, the task and what happened, instead of general praise.
 - No AI language: no "passionate about", "dedicated", "committed to excellence", "I am excited to", "thrive", "robust", "holistic", "seamless", "testament", "tapestry", "delve", "in today's", "it is worth noting", "not only... but also". No lessons-learned summaries at the end of a paragraph, no motivational closing lines, no lists of three qualities.
 - No dashes used as punctuation, no emojis, no bold, no headings inside the statement except those the style asks for.
@@ -83,6 +84,7 @@ EDUCATION WORDING
 - After the exact wording say plainly what the candidate holds, copying names, grades and subjects exactly from CANDIDATE. Example: "GCSE in English, Maths and at least one science: I hold GCSEs in English, Maths and Biology."
 - If the candidate does not hold it, write "I am willing to work towards" followed by the exact wording. Claim nothing else about it.
 - Write one sentence for each education criterion, in the form: <exact wording>: <what the candidate holds>. Never join two criteria in one sentence with commas, and never put brackets or extra words inside the exact wording.
+- Where an education criterion says "or equivalent", write the exact wording, then say plainly how the candidate meets the equivalent from the experience or training in CANDIDATE. Never imply the candidate lacks it, and never offer a qualification from a different field as the equivalent.
 - Each education criterion appears once in the whole statement.
 
 QUALIFICATIONS
