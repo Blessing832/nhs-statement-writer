@@ -4,7 +4,7 @@ import { scrapeJobUrl } from '@/lib/job-scraper'
 import type { Client, ScrapeResult } from '@/lib/types'
 import { verifyAdminToken } from '@/lib/auth'
 import { parseProvider, selectProvider, mistralConfigured } from '@/lib/llm'
-import { stripLeadingCommentary, cleanPunctuation } from '@/lib/sanitize-statement'
+import { stripLeadingCommentary } from '@/lib/sanitize-statement'
 
 export const maxDuration = 300
 
@@ -179,7 +179,8 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     if (!sanitized.statement.trim()) {
       return NextResponse.json({ error: 'The statement could not be written this time. Please try again.' }, { status: 503 })
     }
-    const finalStatement = cleanPunctuation(sanitized.statement)
+    // generateStatement has already cleaned the punctuation (and kept education wording exact), so it is not cleaned twice.
+    const finalStatement = sanitized.statement
 
     return NextResponse.json({
       statement: finalStatement,

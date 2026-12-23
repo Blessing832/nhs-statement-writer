@@ -275,6 +275,8 @@ Make every criterion easy for a shortlister to find and score, without pasting t
 
 MIRROR: the first sentence of each body paragraph carries the key words of its main criterion, inside the candidate's own sentence ("I take observations on every shift and record them on the chart", for a criterion about taking and recording observations). It is not the criterion copied out. Never repeat a run of 9 or more words from a criterion. The one exception is an education criterion (GCSE, NVQ, diploma, degree, certificate, "training and development"), which is copied word for word under EDUCATION WORDING.
 
+The mirror sentence is a doing sentence about the candidate, never a claim. "Communication and teamwork were essential when..." or "Safeguarding was crucial when..." are wrong: they open with a quality. Write "On the night I noticed Mrs R sitting alone..." or "I take observations on every shift...".
+
 MOMENT: straight after the mirror sentence, show the criterion through one real moment told in plain steps (the situation, what the candidate did, what happened). The paragraph ends on what happened.
 
 Criteria that naturally overlap may share a paragraph. Each one's key words must still appear in it.

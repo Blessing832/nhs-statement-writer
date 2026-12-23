@@ -361,3 +361,35 @@ describe('mirror and moment, "or equivalent" and professional development', () =
     expect(getEnglandWalesQuestionsPrompt()).toContain('says "or equivalent", write the exact wording')
   })
 })
+
+import { uncoveredCriteria, ensureThankYou } from '../lib/sanitize-statement'
+describe('education wording survives clean-up, criteria gaps, Thank you, claim openers, spellings', () => {
+  const crit = 'Obtained an educational level of GCSE level A - C English and Maths or equivalent'
+  it('keeps a spaced hyphen inside protected education wording but still cleans the rest', () => {
+    const t = `${crit}: I hold GCSEs. I worked - at night - on the ward.`
+    const out = cleanPunctuation(t, [crit])
+    expect(out).toContain(crit)
+    expect(out).toContain('I worked, at night, on the ward.')
+    expect(cleanPunctuation(t)).not.toContain('A - C')
+  })
+  it('finds ticked criteria the statement never shows', () => {
+    const st = 'I took observations on the ward and sat with a man who was agitated. I wrote his readings in the patient notes accurately and legibly.'
+    const missing = uncoveredCriteria(st, ['Understanding of confidentiality and data protection regulations', 'Ability to write accurately and legibly in patient notes', 'Experience of conflict management and resolution in the care environment'])
+    expect(missing).toContain('Understanding of confidentiality and data protection regulations')
+    expect(missing).not.toContain('Ability to write accurately and legibly in patient notes')
+  })
+  it('always ends with Thank you. on its own line', () => {
+    expect(ensureThankYou('I am applying for the role.')).toBe('I am applying for the role.\n\nThank you.')
+    expect(ensureThankYou('Closing sentence. Thank you.')).toBe('Closing sentence.\n\nThank you.')
+    expect(ensureThankYou('Closing.\n\nThank you.')).toBe('Closing.\n\nThank you.')
+  })
+  it('flags a sentence that opens by calling a skill essential', () => {
+    const w = (t: string) => scanBanned(t, { all: true }).map(h => h.word)
+    expect(w('Communication and teamwork were essential during a night shift when I noticed a patient.')).toContain('claim-opener')
+    expect(w('On a night shift I noticed a patient sitting alone and sat beside her.')).toEqual([])
+  })
+  it('fixes American spellings', async () => {
+    const { fixKnownSpellings } = await import('../lib/claude')
+    expect(fixKnownSpellings('behavioral challenges and a favorite flower')).toBe('behavioural challenges and a favourite flower')
+  })
+})

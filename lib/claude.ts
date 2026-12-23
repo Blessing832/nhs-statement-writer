@@ -420,7 +420,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { removeSemicolons, expandContractions, aiTellReport, findRepeatedOpeners, hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { uncoveredCriteria, ensureThankYou, removeSemicolons, expandContractions, aiTellReport, findRepeatedOpeners, hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
 import { QUESTION_LONGER_NOTE, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, answerBudgetFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
@@ -471,6 +471,7 @@ export const V3_TELL_DESCRIPTIONS: Record<string, string> = {
   'triple-list': 'a list of three qualities (name two things, or one with a fact)',
   'ability-ending': 'a sentence telling the reader what the example shows about the candidate (delete it and end the paragraph on what happened)',
   'award-claim': 'an award or recognition that is not in the candidate\'s details (remove it)',
+  'claim-opener': 'a sentence that opens by saying a skill was essential or crucial (start with what happened: the person, the place, the problem)',
   'ai-word': 'a word that sounds machine-written (replace it with a plain word, or cut it)',
   'trait-claim': 'a trait claim ("my flexibility allowed..."); replace it with one short moment that shows it, or cut it',
   'claim-phrase': 'a claim stated as a habit (replace it with what the candidate did in one real situation)',
@@ -492,10 +493,22 @@ export const V3_TELL_DESCRIPTIONS: Record<string, string> = {
 }
 
 // Small fixes for names models often misspell
-function fixKnownSpellings(text: string): string {
+export function fixKnownSpellings(text: string): string {
   return text
     .replace(/\bOliver McGowen\b/g, 'Oliver McGowan')
     .replace(/\bMcGowen\b/g, 'McGowan')
+    .replace(/\b(B|b)ehavioral\b/g, '$1ehavioural')
+    .replace(/\b(B|b)ehaviors\b/g, '$1ehaviours')
+    .replace(/\b(B|b)ehavior\b/g, '$1ehaviour')
+    .replace(/\b(F|f)avorite(s?)\b/g, '$1avourite$2')
+    .replace(/\b(S|s)tabiliz(e|ed|es|ing)\b/g, '$1tabilis$2')
+    .replace(/\b(O|o)rganiz(e|ed|es|ing|ation|ations)\b/g, '$1rganis$2')
+    .replace(/\b(P|p)rioritiz(e|ed|es|ing)\b/g, '$1rioritis$2')
+    .replace(/\b(R|r)ecogniz(e|ed|es|ing)\b/g, '$1ecognis$2')
+    .replace(/\b(C|c)olor(s|ed)?\b/g, '$1olour$2')
+    .replace(/\b(A|a)ppendectomy\b/g, '$1ppendicectomy')
+    .replace(/\b(P|p)ediatric(s?)\b/g, '$1aediatric$2')
+    .replace(/\b(T|t)ransfered\b/g, '$1ransferred')
 }
 
 async function applyV3WordFilter(
@@ -1566,7 +1579,10 @@ async function generateParallelV3(
     for (let round = 0; round < 2; round++) {
       const nowWc = countWordsV3(statement)
       const gap = missingDuties()
-      if ((nowWc >= Math.round(target * 0.9) && !(gap.length >= 2 && nowWc <= 1280)) || timeIsShort()) break
+      const tickedNow = [...essentialCriteria, ...desirableCriteria].filter(c => !confirmation || confirmation[c]?.ticked).filter(c => !isEducationCriterion(c))
+      const critGap = uncoveredCriteria(statement, tickedNow)
+      const wantMore = (nowWc >= Math.round(target * 0.9) && !(gap.length >= 2 && nowWc <= 1280) && !(critGap.length >= 1 && nowWc <= 1300))
+      if (wantMore || timeIsShort()) break
       try {
         const ticked = [...essentialCriteria, ...desirableCriteria].filter(c => !confirmation || confirmation[c]?.ticked).filter(c => !isEducationCriterion(c))
         const paras = statement.split(/\n\n+/)
@@ -1576,7 +1592,7 @@ async function generateParallelV3(
             max_tokens: 900,
             temperature: 0.8,
             system: SCENARIO_SYSTEM,
-            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, existing: paras.slice(1, -1).map(x => x.split(/\s+/).slice(0, 22).join(' ')), jobText: (jobData.rawText ?? '').slice(0, 3500), duties: gap.slice(0, 6), settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
+            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, existing: paras.slice(1, -1).map(x => x.split(/\s+/).slice(0, 22).join(' ')), jobText: (jobData.rawText ?? '').slice(0, 3500), duties: gap.slice(0, 6), missingCriteria: critGap.slice(0, 6), settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
           } as MessageCreateParamsNonStreaming, { timeout: 90000 })
         )
         const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
@@ -1699,7 +1715,7 @@ async function generateParallelV3(
     generationModel
   ))
   statement = await softStep('previous-title', statement, () => ensurePreviousTitle(statement, client, options.previousJobTitle, options.previousSpeciality, generationModel))
-  statement = cleanPunctuation(statement)
+  statement = cleanPunctuation(statement, [...essentialCriteria, ...desirableCriteria].filter(isEducationCriterion))
 
   statement = fixKnownSpellings(statement)
 
@@ -1711,6 +1727,7 @@ async function generateParallelV3(
 
   // Final defensive strip — ensure NOTES never leak into the returned statement
   statement = stripNotesSection(statement)
+  statement = ensureThankYou(statement)
 
   if (appMode === 'statement-questions' && questionList.length > 0) {
     const answers = await cleanNameFromStatementV3(

@@ -53,7 +53,26 @@ export function expandContractions(text: string): string {
     .replace(/\b(I|we|you|they|it|[Ww]e|[Tt]hey|[Yy]ou)[’']ll\b/g, '$1 will')
 }
 
-export function cleanPunctuation(text: string): string {
+// Phrases that must survive clean-up exactly as written (education criteria copied from the person specification,
+// which can hold a spaced hyphen such as "GCSE level A - C").
+export function cleanPunctuation(text: string, protect: string[] = []): string {
+  const keep = protect.filter(p => p.trim().length > 3).sort((a, b) => b.length - a.length)
+  let work = text
+  const slots: string[] = []
+  keep.forEach(p => {
+    let at = work.indexOf(p)
+    while (at !== -1) {
+      const token = `\uE000${slots.length}\uE001`
+      slots.push(p)
+      work = work.slice(0, at) + token + work.slice(at + p.length)
+      at = work.indexOf(p, at + token.length)
+    }
+  })
+  const cleaned = cleanPunctuationPlain(work)
+  return cleaned.replace(/\uE000(\d+)\uE001/g, (_m, i: string) => slots[Number(i)] ?? '')
+}
+
+function cleanPunctuationPlain(text: string): string {
   return expandContractions(removeSemicolons(text))
     .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
     .replace(/\s*[–—]\s*/g, ', ')
@@ -264,4 +283,25 @@ export function findRepeatedOpeners(text: string): string[] {
     }
   })
   return out
+}
+
+// Ticked criteria that the statement never touches. A criterion counts as shown when at least half of its key words
+// (matched on their first four letters) appear. Used to write one more scene that covers what is missing.
+const CRIT_STOP = new Set(['able','with','from','that','this','have','able','work','working','experience','knowledge','skills','ability','good','also','level'])
+export function uncoveredCriteria(statement: string, criteria: string[]): string[] {
+  const stems = (t: string) => Array.from(new Set((t.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !CRIT_STOP.has(w)).map(w => w.slice(0, 4))))
+  const have = new Set(stems(statement))
+  return criteria.filter(c => {
+    const k = stems(c)
+    if (k.length === 0) return false
+    const hit = k.filter(x => have.has(x)).length
+    return hit < Math.max(1, Math.ceil(k.length * 0.5))
+  })
+}
+
+// A statement always ends with "Thank you." on its own line.
+export function ensureThankYou(text: string): string {
+  const t = text.trimEnd()
+  if (/thank you\.?\s*$/i.test(t)) return t.replace(/\s*thank you\.?\s*$/i, '\n\nThank you.')
+  return `${t}\n\nThank you.`
 }

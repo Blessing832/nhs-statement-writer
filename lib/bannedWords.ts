@@ -183,6 +183,7 @@ const BANNED_PATTERNS: BannedPattern[] = [
   { pattern: /\b(has been consistent across my roles|consistent across my roles|I make a point of|I pride myself|I have always)\b/i, word: 'claim-phrase' },
   { pattern: /\b((?:this|that) (?:approach|habit|practice|way of working)\b[^.!?]*\b(?:ensures?|means|helps?|allows?))\b/i, word: 'claim-ending' },
   { pattern: /(?:^|(?<=[.!?]\s+))((?:this|that|the (?:process|situation|experience|scenario|example|background))\s+(?:\w+\s+){0,4}?(?:shows?|showed|reflects?|reflected|demonstrates?|demonstrated|highlights?|highlighted|illustrates?|illustrated|provided|gave|evidenced|required|ensured|maintained|helped|meant|kept)\b[^.!?]*)/i, word: 'ability-ending' },
+  { pattern: /(?:^|(?<=[.!?]\s+))([A-Z][^.!?]{0,70}\b(?:was|were|is|are)\s+(?:essential|crucial|vital|key|important|critical|central)\b[^.!?]*)/, word: 'claim-opener' },
   { pattern: /(,\s*(?:showing|demonstrating|reflecting|highlighting|illustrating)\s+my\b[^.!?]*)/i, word: 'ability-ending' },
   { pattern: /\b(my\s+(?:flexibility|diplomatic approach|diplomacy|adaptability|manual dexterity|attention to detail|time management)\s+(?:also\s+)?(?:allowed|meant|kept|was|were|helped|enabled)\b[^.!?]*)/i, word: 'trait-claim' },
   { pattern: /\b((?:inclusion|respect|compassion|integrity|honesty|dignity|kindness|teamwork)\s+(?:has|have)\s+(?:been|guided|shaped)\b[^.!?]*)/i, word: 'belief-claim' },

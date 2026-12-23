@@ -143,7 +143,7 @@ ${p.paragraphs}`
 
 export const SCENARIO_SYSTEM = 'You write one paragraph for an NHS supporting statement. Reply with JSON only.'
 
-export function scenarioUser(p: { words: number; target: number; criteria: string[]; allowedText: string; statement: string; settingNote: string; existing?: string[]; jobText?: string; duties?: string[] }): string {
+export function scenarioUser(p: { words: number; target: number; criteria: string[]; allowedText: string; statement: string; settingNote: string; existing?: string[]; jobText?: string; duties?: string[]; missingCriteria?: string[] }): string {
   return `The statement below is ${p.words} words and the target is about ${p.target}. Write ONE new scenario paragraph of 100 to 125 words, in the first person, to go before the final paragraph.
 
 - Choose the one criterion below that the statement evidences least, and show it as a complete STAR scene: where and when (setting and shift), who was involved, the situation, what the candidate did in order with the tool or equipment used, and what happened.
@@ -156,7 +156,7 @@ ${(p.existing ?? ['(none listed)']).map(c => `- ${c}...`).join('\n')}
 JOB DESCRIPTION EXTRACT:
 ${p.jobText || '(not given)'}
 
-${p.duties && p.duties.length ? `DUTIES THE CANDIDATE CONFIRMED THAT THE STATEMENT DOES NOT SHOW YET (build the scene around ONE of these, in your own words):\n${p.duties.map(c => `- ${c}`).join('\n')}\n\n` : ''}CRITERIA:
+${p.missingCriteria && p.missingCriteria.length ? `CRITERIA THE STATEMENT DOES NOT SHOW YET (build the scene so it shows as many of these as fit naturally, through what the candidate did, and put their key words in the first sentence):\n${p.missingCriteria.map(c => `- ${c}`).join('\n')}\n\n` : ''}${p.duties && p.duties.length ? `DUTIES THE CANDIDATE CONFIRMED THAT THE STATEMENT DOES NOT SHOW YET (build the scene around ONE of these, in your own words):\n${p.duties.map(c => `- ${c}`).join('\n')}\n\n` : ''}CRITERIA:
 ${p.criteria.map(c => `- ${c}`).join('\n')}
 
 ALLOWED:

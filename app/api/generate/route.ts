@@ -12,6 +12,7 @@ import { publicAnalysis } from '@/lib/public-analysis'
 import { parseProvider, mistralConfigured, selectProvider } from '@/lib/llm'
 import { normaliseConfirmed } from '@/lib/extract-criteria'
 import { loadEvidenceText } from '@/lib/candidate-evidence'
+import { isEducationCriterion } from '@/lib/sanitize-statement'
 
 // ── Banned-word replacement map — cached in-process for 5 minutes ─────────────
 let bwCache: { map: Map<string, string>; expiresAt: number } | null = null
@@ -406,7 +407,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  statement = cleanPunctuation(statement)
+  statement = cleanPunctuation(statement, [...(confirmed?.essential ?? []), ...(confirmed?.desirable ?? [])].map(c => c.text).filter(isEducationCriterion))
 
   // 3. Save to DB — try with pasted_person_spec first; fall back ONLY on schema errors
   const baseRow = {

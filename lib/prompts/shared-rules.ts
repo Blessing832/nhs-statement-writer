@@ -56,6 +56,8 @@ PARAGRAPHS AND SENTENCES
 - The final paragraph must hold a personal reason for wanting this service, taken from the candidate's own history, and one plain fact about the organisation from the advert. A final paragraph made only of claims about values or commitment fails.
 - Where the job needs a clinical procedure that only some roles perform (cannulation, catheterisation, prescribing), put it in a scene only when CANDIDATE or a confirmed duty lists it, and only when that role would really do it. A scrub practitioner does not cannulate while scrubbed in.
 - Never add an award, a specialist technology (robotic surgery) or an improvement project that is not in CANDIDATE or the advert. Never write "I was awarded...". A workplace change that "was adopted as standard practice" needs a real detail from CANDIDATE.
+- Match how the candidate keeps records. If CANDIDATE names an electronic record system, do not write about handwriting in that setting. For a criterion about writing accurately and legibly, use handover sheets, charts or incident forms only if the candidate really used them.
+- Never end the statement with "I am applying for..." or "I look forward to...". The final paragraph ends with the closing sentence naming the job title, then "Thank you." on its own line.
 - Never use "seamless", "tangibly", "eager to contribute", "meticulous" or "high standards of".
 - Never write a sentence about a belief or a trait, such as "Respect has guided my practice" or "my diplomatic approach kept working relationships smooth". Show the moment instead.
 
