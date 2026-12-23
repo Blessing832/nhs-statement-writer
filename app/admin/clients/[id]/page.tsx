@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Client } from '@/lib/types'
+import { buildProfileText, profileFileName } from '@/lib/candidate-profile'
 import { SCOTLAND_Q2_VARIATIONS } from '@/lib/scotland-q2-variations'
 
 const OPENING_STYLES = [
@@ -235,6 +236,20 @@ export default function EditClientPage() {
     } else {
       setError(data.error || 'Failed to update')
     }
+  }
+
+  // Downloads what is on the screen (saved or not) as a plain text file for this candidate.
+  const handleDownloadProfile = () => {
+    if (!client) return
+    const text = buildProfileText(client.client_code, form, statementLog.length)
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = profileFileName(client.client_code)
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const handleExtend = (months: number) => {
@@ -608,6 +623,15 @@ export default function EditClientPage() {
               >
                 {saving ? 'Saving...' : 'Save Changes'}
               </button>
+              {client && (
+                <button
+                  type="button"
+                  onClick={handleDownloadProfile}
+                  className="px-6 py-2.5 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+                >
+                  Download profile
+                </button>
+              )}
               {client && (
                 <Link
                   href={`/admin/generate?code=${encodeURIComponent(client.client_code)}`}
