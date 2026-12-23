@@ -315,3 +315,35 @@ describe('human voice', () => {
     expect(w).toContain('open no more than one paragraph with "During" or "On one"')
   })
 })
+
+import { removeSemicolons, expandContractions, aiTellReport, cleanPunctuation } from '../lib/sanitize-statement'
+describe('recruiter AI-writing checks', () => {
+  it('removes semicolons and capitalises the next sentence', () => {
+    expect(removeSemicolons('I checked the chart; the nurse agreed.')).toBe('I checked the chart. The nurse agreed.')
+    expect(cleanPunctuation('I called the doctor ; then the family.')).toBe('I called the doctor. Then the family.')
+  })
+  it('writes out contractions', () => {
+    expect(expandContractions("I didn't know and I couldn't ask. It won't wait. I'm sure we've done it and they're ready. I can't go.")).toBe('I did not know and I could not ask. It will not wait. I am sure we have done it and they are ready. I cannot go.')
+  })
+  it('measures what a recruiter check looks for', () => {
+    const long = Array.from({ length: 36 }, () => 'word').join(' ') + '.'
+    const r = aiTellReport(`I checked the chart; it was fine. ${long} I'm sure.`)
+    expect(r.semicolons).toBe(1)
+    expect(r.contractions).toBe(1)
+    expect(r.longSentences).toBe(1)
+    expect(r.longest).toBe(36)
+  })
+  it('the writer prompt tells the writer about the check and the examples have no contractions', () => {
+    const w = getEnglandWalesV3Prompt()
+    expect(w).toContain("A recruiter's check for AI writing")
+    expect(w).toContain('Never use a semicolon')
+    expect(w).toContain('No contractions anywhere')
+    const examples = w.slice(w.indexOf('THE SOUND TO AIM FOR'), w.indexOf('PARAGRAPHS AND SENTENCES'))
+    expect(examples).not.toMatch(/n't|'ve|'m\b|'re\b|'ll\b/)
+  })
+  it('flags unusual AI vocabulary', () => {
+    const w = (t: string) => scanBanned(t, { all: true }).map(h => h.word)
+    expect(w('I utilised the hoist and facilitated a safe transfer.')).toContain('ai-word')
+    expect(w('I used the hoist and helped the patient move to the chair.')).toEqual([])
+  })
+})

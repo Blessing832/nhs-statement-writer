@@ -420,7 +420,7 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { findRepeatedOpeners, hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { removeSemicolons, expandContractions, aiTellReport, findRepeatedOpeners, hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
 import { QUESTION_LONGER_NOTE, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, answerBudgetFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
@@ -577,6 +577,15 @@ async function applyV3WordFilter(
       flag(last, V3_TELL_DESCRIPTIONS['ability-ending'])
     }
   })
+
+  // Very long sentences read as machine-made. Education wording copied from the person specification is exempt.
+  const educationWording = [...essentialCriteria, ...desirableCriteria].filter(isEducationCriterion).map(c => c.toLowerCase())
+  for (const sn of sentences) {
+    const words = sn.trim().split(/\s+/).length
+    if (words > 32 && !educationWording.some(e => sn.toLowerCase().includes(e))) {
+      flag(sn, 'a very long sentence of ' + words + ' words (split it into two or three shorter sentences with plain words)')
+    }
+  }
 
   // Paragraphs that open the same way as an earlier one read like a template.
   for (const sentence of findRepeatedOpeners(statement)) {
@@ -839,7 +848,7 @@ function questionHeading(q: ParsedQuestion): string {
 
 function tidyAnswers(text: string): string {
   return fixKnownSpellings(
-    text
+    expandContractions(removeSemicolons(text))
       .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
       .replace(/ — /g, ', ').replace(/—/g, ', ')
       .replace(/ – /g, ', ').replace(/–/g, ', ')
@@ -1715,6 +1724,7 @@ async function generateParallelV3(
     const got = await dutiesFallback
     if (got.length > previousRoleDuties.length) previousRoleDuties = got
   }
+  { const r = aiTellReport(statement); console.log(`V3_AI_CHECK semicolons=${r.semicolons} contractions=${r.contractions} longSentences=${r.longSentences} longest=${r.longest} avgWords=${r.avgWords}`) }
   console.log(`V3_DUTIES count=${previousRoleDuties.length} source=${dutiesFallback ? 'fallback' : 'notes'}`)
 
   // Final word count log — warn if over limit but never fail generation for a small overage

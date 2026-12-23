@@ -188,6 +188,7 @@ const BANNED_PATTERNS: BannedPattern[] = [
   { pattern: /\b((?:inclusion|respect|compassion|integrity|honesty|dignity|kindness|teamwork)\s+(?:has|have)\s+(?:been|guided|shaped)\b[^.!?]*)/i, word: 'belief-claim' },
   { pattern: /\b(reputation)\b/i, word: 'trust-praise' },
   { pattern: /\b(I have (?:extensive|considerable|significant|strong|solid|wide|broad|vast) (?:experience|knowledge)\b[^.!?]*)/i, word: 'summary-claim' },
+  { pattern: /\b(pivotal|multifaceted|underscor(?:e|ed|es|ing)|foster(?:ed|ing|s)?|realm|intricate|commendable|paramount|plays? an? (?:vital|crucial|key|pivotal) role|utili[sz](?:e|ed|ing)|facilitat(?:e|ed|ing)|spearhead(?:ed|ing)?|cultivat(?:e|ed|ing)|encompass(?:es|ed|ing)?|bolster(?:ed|ing)?|navigat(?:e|ed|ing) (?:the|complex)|tapestry|delve|testament|endeavou?rs?)\b/i, word: 'ai-word' },
   { pattern: /\b(seamless(?:ly)?|tangibl[ey]|eager to (?:contribute|join|work|build)|always showing|meticulous(?:ly)?|high standards? of|excited to|dedication|passionate|solid foundation|role-?model(?:s|led)?|I am aware of|take pride|skills and dedication)\b/i, word: 'ai-word' },
   { pattern: /\b(regardless of (?:their )?(?:background|age|race|gender)|(?:every|all) (?:patients?|people) (?:equally|fairly)|challenged? any assumptions?)\b/i, word: 'claim-phrase' },
   { pattern: /\b(I was (?:awarded|recognised|praised|commended|nominated)\b[^.!?]*|(?:was|were) (?:recognised|awarded) for\b[^.!?]*)/i, word: 'award-claim' },

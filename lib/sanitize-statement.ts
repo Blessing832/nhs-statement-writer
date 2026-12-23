@@ -34,8 +34,27 @@ export function stripLeadingCommentary(text: string): { statement: string; remov
 
 // Dashes and spaced hyphens never belong in a statement. Run this after every step that can rewrite text,
 // because a model rewrite can bring them back ("records—both", "Assistant - in Acute").
-export function cleanPunctuation(text: string): string {
+// Recruiters are told that over-used semicolons are a sign of AI writing, so a statement has none: each one becomes
+// a full stop and the next word is capitalised.
+export function removeSemicolons(text: string): string {
+  return text.replace(/\s*;\s*([a-z])/g, (_m, c: string) => `. ${c.toUpperCase()}`).replace(/\s*;\s*/g, '. ')
+}
+
+// Contractions mix a casual voice into a formal statement, which reads as inconsistent. Common ones are written out.
+export function expandContractions(text: string): string {
   return text
+    .replace(/\b([Cc])an[’']t\b/g, '$1annot')
+    .replace(/\b([Ww])on[’']t\b/g, '$1ill not')
+    .replace(/\b([Ss])han[’']t\b/g, '$1hall not')
+    .replace(/\b(\w+)n[’']t\b/g, '$1 not')
+    .replace(/\b(I)[’']m\b/g, '$1 am')
+    .replace(/\b(I|we|you|they|[Ww]e|[Tt]hey|[Yy]ou)[’']ve\b/g, '$1 have')
+    .replace(/\b(we|you|they|[Ww]e|[Tt]hey|[Yy]ou)[’']re\b/g, '$1 are')
+    .replace(/\b(I|we|you|they|it|[Ww]e|[Tt]hey|[Yy]ou)[’']ll\b/g, '$1 will')
+}
+
+export function cleanPunctuation(text: string): string {
+  return expandContractions(removeSemicolons(text))
     .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
     .replace(/\s*[–—]\s*/g, ', ')
     .replace(/[ \t]+-[ \t]+/g, ', ')
@@ -43,6 +62,19 @@ export function cleanPunctuation(text: string): string {
     .replace(/,\s*,/g, ',')
     .replace(/[ \t]+,/g, ',')
     .replace(/[ \t]{2,}/g, ' ')
+}
+
+// What a recruiter's AI-writing check looks for, measured on a finished statement.
+export function aiTellReport(text: string): { semicolons: number; contractions: number; longSentences: number; longest: number; avgWords: number } {
+  const sentences = (text.match(/[^.!?]+[.!?]+/g) ?? []).map(x => x.trim()).filter(Boolean)
+  const lens = sentences.map(x => x.split(/\s+/).length)
+  return {
+    semicolons: (text.match(/;/g) ?? []).length,
+    contractions: (text.match(/\b\w+(?:n[’']t|[’'](?:m|ve|re|ll))\b/g) ?? []).length,
+    longSentences: lens.filter(n => n > 32).length,
+    longest: Math.max(0, ...lens),
+    avgWords: lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : 0,
+  }
 }
 
 // Sentences that repeat a long run (9+ words) of a criterion word for word. Such a sentence claims
