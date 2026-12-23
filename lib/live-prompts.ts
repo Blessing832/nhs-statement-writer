@@ -9,7 +9,7 @@ import { EXTRACT_SYSTEM } from './extract-criteria'
 import {
   WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX,
   DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser,
-  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, EXPAND_SYSTEM, expandUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, FIGURES_SYSTEM, figuresUser, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, QUESTION_LONGER_NOTE, SCENARIO_SYSTEM, scenarioUser,
+  PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER, QUESTION_SHORTEN_SYSTEM, questionShortenUser, ANSWER_WORD_LIMIT, EXPAND_SYSTEM, expandUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, FIGURES_SYSTEM, figuresUser, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, QUESTION_LONGER_NOTE, SCENARIO_SYSTEM, scenarioUser, HEADINGS_SYSTEM, headingsUser,
 } from './prompt-templates'
 import type { Client, ScrapeResult } from './types'
 
@@ -122,6 +122,9 @@ export function getLivePrompts(): { version: { commit: string; message: string }
     section('scenario', 'Helper steps', 'Add one more scenario',
       'Runs when the statement is still well under its target length after lengthening. Writes one new full scenario paragraph for the least-evidenced criterion, up to twice.',
       writerLine, `${SCENARIO_SYSTEM}\n\n---\n\n${scenarioUser({ words: 1050, target: 1350, criteria: ['(criterion)'], allowedText: '(candidate details and confirmed duties)', statement: '(the statement)', settingNote: '(setting note)', existing: ['(opening of an existing scene)'], jobText: '(the job advert)', duties: ['(a confirmed duty not yet shown)'] })}`),
+    section('headings', 'Helper steps', 'Add headings (Style 1)',
+      'Runs for a Style 1 statement that has fewer than 3 headings. Adds 4 to 6 headings built from the person specification wording above the scenes.',
+      'Claude: claude-sonnet-4-6. Mistral quick model.', `${HEADINGS_SYSTEM}\n\n---\n\n${headingsUser({ criteria: ['(criterion)'], paragraphs: '[1] (paragraph)' })}`),
     section('figures', 'Helper steps', 'Reduce figures',
       'Runs when a statement has more than 14 figures. Rewrites the most figure-heavy paragraphs to keep at most one figure each.',
       'Claude: claude-sonnet-4-6. Mistral quick model.', `${FIGURES_SYSTEM}\n\n---\n\n${figuresUser({ paragraphs: '[1] (paragraph)' })}`),

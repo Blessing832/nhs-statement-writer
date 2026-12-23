@@ -393,3 +393,29 @@ describe('education wording survives clean-up, criteria gaps, Thank you, claim o
     expect(fixKnownSpellings('behavioral challenges and a favorite flower')).toBe('behavioural challenges and a favourite flower')
   })
 })
+
+import { findRepeatedISentences, findSubjectlessSentences, countHeadings, findParagraphsLackingSpecifics } from '../lib/sanitize-statement'
+describe('problems from the Enhanced Care statement', () => {
+  const w = (t: string) => scanBanned(t, { all: true }).map(h => h.word)
+  it('catches claim openers with a long lead-in and "were required"', () => {
+    expect(w('During a night shift at Victory Specialist Hospital, communication and teamwork were vital when a patient became withdrawn.')).toContain('claim-opener')
+    expect(w('I supported a patient admitted after a fall, where safeguarding and accurate record keeping were required.')).toContain('claim-opener')
+  })
+  it('catches claims about "my ability", ensuring-endings and "has always been trusted"', () => {
+    expect(w('My ability to remain approachable and calm in stressful situations has supported patients through challenging moments.')).toContain('trait-claim')
+    expect(w('I use the system for records, ensuring all patient interactions are documented promptly.')).toContain('ability-ending')
+  })
+  it('finds runs of "I" sentences and sentences with no subject', () => {
+    expect(findRepeatedISentences('I entered his room. I explained what I was doing. I played the music. The shift went on.').length).toBeGreaterThan(0)
+    expect(findRepeatedISentences('I entered his room. The music played. I explained what I was doing.')).toEqual([])
+    const para = 'Received three new admissions at once while other staff settled the patients on the ward. Took vital signs for a patient with a recent fall using a monitor. I told the nurse in charge what I had found and wrote it up.'
+    expect(findSubjectlessSentences(para).length).toBe(2)
+  })
+  it('does not add tools to talking scenes', () => {
+    const talk = 'I sat beside her and asked open questions about how she was feeling, and she told me the noise on the ward was too much for her at night so I listened and passed it on to the nurse in charge the next morning.'
+    expect(findParagraphsLackingSpecifics(['Opening paragraph about my current role and training that is long enough to count here.', talk, 'Closing paragraph with a personal reason.'])).toEqual([])
+  })
+  it('counts headings', () => {
+    expect(countHeadings('Opening sentence here.\n\nQualifications and Requirements\nLine one: I hold it.\n\nSafeguarding and MCA\nA scene happened here.')).toBe(2)
+  })
+})

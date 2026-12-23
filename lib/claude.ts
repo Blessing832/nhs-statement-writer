@@ -420,8 +420,8 @@ export function buildV3UserPrompt(
   ].join('\n')
 }
 
-import { uncoveredCriteria, ensureThankYou, removeSemicolons, expandContractions, aiTellReport, findRepeatedOpeners, hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
-import { QUESTION_LONGER_NOTE, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, answerBudgetFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
+import { findRepeatedISentences, findSubjectlessSentences, countHeadings, uncoveredCriteria, ensureThankYou, removeSemicolons, expandContractions, aiTellReport, findRepeatedOpeners, hasScene, isFactualRequirement, uncoveredDuties, countFigures, isEducationCriterion, criteriaMissingExactWording, findShortParagraphs, stripLeadingCommentary, cleanPunctuation, findCriterionEchoes, findTripleLists, isUniformLength, findUnbackedCompetencies, findRepeatedQualifications, findParagraphsLackingSpecifics } from './sanitize-statement'
+import { HEADINGS_SYSTEM, headingsUser, QUESTION_LONGER_NOTE, QUESTION_SCENE_NOTE, QUESTION_CLAIMS_NOTE, SCENARIO_SYSTEM, scenarioUser, FIGURES_SYSTEM, figuresUser, EDUCATION_WORDING_SYSTEM, educationWordingUser, answerLimitFor, answerBudgetFor, EXPAND_SYSTEM, expandUser, QUESTION_SHORTEN_SYSTEM, questionShortenUser, WORD_FILTER_SYSTEM, wordFilterUser, TRIM_SYSTEM, trimUser, QUESTION_REPAIR_SUFFIX, DUTIES_SYSTEM, dutiesUser, SPECIFICS_SYSTEM, specificsUser, PREVIOUS_TITLE_SYSTEM, previousTitleUser, OUTPUT_REMINDER } from './prompt-templates'
 export { stripLeadingCommentary }
 
 function stripNotesSection(text: string): string {
@@ -599,6 +599,10 @@ async function applyV3WordFilter(
       flag(sn, 'a very long sentence of ' + words + ' words (split it into two or three shorter sentences with plain words)')
     }
   }
+
+  // Notes-style sentences with no subject, and runs of sentences that all start with "I", read as written by a machine.
+  for (const sn of findSubjectlessSentences(statement)) flag(sn, 'a sentence with no subject (write it in the first person, for example "I took...")')
+  for (const sn of findRepeatedISentences(statement)) flag(sn, 'starting several sentences in a row with "I" (join it to the sentence before, or start with the person, place or time)')
 
   // Paragraphs that open the same way as an earlier one read like a template.
   for (const sentence of findRepeatedOpeners(statement)) {
@@ -1167,6 +1171,34 @@ async function varyParagraphLengths(statement: string, essential: string[], desi
   return next.join('\n\n')
 }
 
+// A Style 1 statement groups its scenes under headings from the person specification wording. If the writer left most
+// of them out, one quick edit adds them. Headings only: no paragraph is changed.
+export async function ensureHeadings(statement: string, criteria: string[], model: string): Promise<string> {
+  if (countHeadings(statement) >= 3) return statement
+  const paragraphs = statement.split(/\n\n+/)
+  const msg = await anthropic.messages.create({
+    model,
+    max_tokens: 700,
+    temperature: 0.2,
+    system: HEADINGS_SYSTEM,
+    ...FAST_STEP,
+    messages: [{ role: 'user', content: headingsUser({ criteria: criteria.slice(0, 30), paragraphs: paragraphs.map((p, i) => `[${i + 1}] ${p.split(/\s+/).slice(0, 28).join(' ')}...`).join('\n\n') }) }],
+  } as MessageCreateParamsNonStreaming, { timeout: 45000 })
+  const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
+  const json = text.match(/\{[\s\S]*\}/)
+  const heads: Array<{ before_paragraph?: number; text?: string }> = json ? (JSON.parse(json[0]).headings ?? []) : []
+  const insert = new Map<number, string>()
+  for (const h of heads) {
+    const i = (h.before_paragraph ?? 0) - 1
+    const t = String(h.text ?? '').trim().replace(/[.:;!?]+$/, '')
+    const words = t.split(/\s+/).length
+    if (i < 1 || i >= paragraphs.length || words < 2 || words > 12 || isHeadingParagraph(paragraphs[i])) continue
+    insert.set(i, t)
+  }
+  if (insert.size < 3) return statement
+  return paragraphs.flatMap((p, i) => (insert.has(i) ? [insert.get(i) as string, p] : [p])).join('\n\n')
+}
+
 // Too many figures make a statement read like a lab report. When there are more than 14, the most figure-heavy
 // paragraphs are rewritten to keep one figure each.
 export async function reduceFigures(statement: string, model: string): Promise<string> {
@@ -1581,7 +1613,7 @@ async function generateParallelV3(
       const gap = missingDuties()
       const tickedNow = [...essentialCriteria, ...desirableCriteria].filter(c => !confirmation || confirmation[c]?.ticked).filter(c => !isEducationCriterion(c))
       const critGap = uncoveredCriteria(statement, tickedNow)
-      const wantMore = (nowWc >= Math.round(target * 0.9) && !(gap.length >= 2 && nowWc <= 1280) && !(critGap.length >= 1 && nowWc <= 1300))
+      const wantMore = (nowWc >= Math.round(target * 0.9) && !(gap.length >= 2 && nowWc <= 1280) && !(critGap.length >= 1 && nowWc <= 1335))
       if (wantMore || timeIsShort()) break
       try {
         const ticked = [...essentialCriteria, ...desirableCriteria].filter(c => !confirmation || confirmation[c]?.ticked).filter(c => !isEducationCriterion(c))
@@ -1592,14 +1624,14 @@ async function generateParallelV3(
             max_tokens: 900,
             temperature: 0.8,
             system: SCENARIO_SYSTEM,
-            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, existing: paras.slice(1, -1).map(x => x.split(/\s+/).slice(0, 22).join(' ')), jobText: (jobData.rawText ?? '').slice(0, 3500), duties: gap.slice(0, 6), missingCriteria: critGap.slice(0, 6), settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
+            messages: [{ role: 'user', content: scenarioUser({ words: nowWc, target, criteria: ticked.slice(0, 20), allowedText: allowedFor, statement, existing: paras.slice(1, -1).map(x => x.split(/\s+/).slice(0, 22).join(' ')), jobText: (jobData.rawText ?? '').slice(0, 3500), duties: gap.slice(0, 6), missingCriteria: critGap.slice(0, 6), room: 1400 - nowWc, settingNote: 'Keep the scene in a setting this candidate has really worked in, and the tools to that setting.' }) }],
           } as MessageCreateParamsNonStreaming, { timeout: 90000 })
         )
         const text = msg.content[0]?.type === 'text' ? msg.content[0].text : ''
         const json = text.match(/\{[\s\S]*\}/)
         const para = json ? tidyAnswers(String(JSON.parse(json[0]).paragraph ?? '')) : ''
         const pw = countWordsV3(para)
-        if (pw < 60 || pw > 160 || nowWc + pw > 1400) { console.warn(`V3_SCENARIO ignored: ${pw} words`); break }
+        if (pw < 45 || pw > 160 || nowWc + pw > 1400) { console.warn(`V3_SCENARIO ignored: ${pw} words`); break }
         // Goes before the final paragraph (motivation and closing), which ends the statement.
         let last = paras.length - 1
         while (last > 1 && /^thank you\.?$/i.test(paras[last].trim())) last--
@@ -1709,6 +1741,7 @@ async function generateParallelV3(
   statement = await softStep('vary', statement, () => varyParagraphLengths(statement, essentialCriteria, desirableCriteria))
   statement = await cleanNameFromStatementV3(statement, client.full_name)
   if (!timeIsShort()) statement = await softStep('figures', statement, () => reduceFigures(statement, generationModel))
+  if (style === '1' && !timeIsShort()) statement = await softStep('headings', statement, () => ensureHeadings(statement, [...essentialCriteria, ...desirableCriteria].filter(c => !confirmation || confirmation[c]?.ticked).filter(c => !isEducationCriterion(c)), generationModel))
   statement = await softStep('education-wording', statement, () => ensureEducationWording(
     statement, client,
     [...essentialCriteria, ...desirableCriteria].filter(isEducationCriterion).map(c => ({ wording: c, held: !confirmation || confirmation[c]?.ticked === true })),

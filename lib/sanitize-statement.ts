@@ -188,6 +188,10 @@ export function findParagraphsLackingSpecifics(paragraphs: string[]): number[] {
     while (h >= 0 && !paragraphs[h].trim()) h--
     if (h >= 0 && isHeading(paragraphs[h]) && /qualif|requirement/i.test(paragraphs[h])) continue
     if (p.trim().split(/\s+/).length < 55) continue
+    // A talking, listening or safeguarding scene is not given a tool just to have one.
+    const practical = /\b(observations?|vital signs?|hoist|transfer(?:red)?|dress(?:ing|ed)|wound|medicat\w+|equipment|catheter|swab|samples?|specimens?|theatre|instruments?|moving and handling|manual handling|washed?|feeding|pressure)\b/i.test(p)
+    const conversational = /\b(sat (?:beside|with)|listened|open questions|safeguarding|distress(?:ed)?|anxious|feelings|upset|reassur\w+|best-interests|conversation|told me)\b/i.test(p)
+    if (conversational && !practical) continue
     if (!MEASURE.test(p) && !TOOL.test(p)) out.push(i)
   }
   return out
@@ -304,4 +308,35 @@ export function ensureThankYou(text: string): string {
   const t = text.trimEnd()
   if (/thank you\.?\s*$/i.test(t)) return t.replace(/\s*thank you\.?\s*$/i, '\n\nThank you.')
   return `${t}\n\nThank you.`
+}
+
+// Three or more sentences in a row that all start with "I" read as a list. Returns the second and later sentences of each run.
+export function findRepeatedISentences(text: string): string[] {
+  const out: string[] = []
+  for (const para of text.split(/\n\s*\n/)) {
+    const sentences = (para.match(/[^.!?]+[.!?]+/g) ?? []).map(x => x.trim())
+    let run = 0
+    sentences.forEach((sn, i) => {
+      if (/^I\s/.test(sn)) { run++; if (run >= 3) out.push(sn, sentences[i - 1]) } else run = 0
+    })
+  }
+  return Array.from(new Set(out))
+}
+
+// A sentence with no subject ("Took vital signs for a patient."), which reads as notes and not as a person writing.
+export function findSubjectlessSentences(text: string): string[] {
+  const out: string[] = []
+  for (const para of text.split(/\n\s*\n/)) {
+    if (para.split(/\s+/).length < 40) continue
+    for (const sn of (para.match(/[^.!?]+[.!?]+/g) ?? []).map(x => x.trim())) {
+      const verbStart = /^[A-Z][a-z]{2,}ed\s/.test(sn) || /^(Took|Made|Gave|Wrote|Ran|Held|Led|Kept|Went|Got|Put|Set|Told|Saw|Found|Began|Brought|Sat|Spoke|Felt|Dealt|Built)\s/.test(sn)
+      if (verbStart && !/^(Opened|Concerned|Disclosed|Retired|Experienced|Qualified|Obtained|Completed)\s/.test(sn)) out.push(sn)
+    }
+  }
+  return out
+}
+
+// Style 1 statements group their scenes under headings built from the person specification. Counts the headings.
+export function countHeadings(text: string): number {
+  return text.split(/\n\s*\n|\n/).map(l => l.trim()).filter(l => l && l.split(/\s+/).length <= 12 && !/[.!?:]$/.test(l) && !/^thank you/i.test(l)).length
 }

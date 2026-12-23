@@ -67,7 +67,7 @@ export function specificsUser(p: {
 }): string {
   return `JOB: ${p.jobTitle} at ${p.organisation}. Patient group: ${p.patientGroup}.
 
-Each numbered paragraph below lacks concrete specifics. Rewrite each so it names the tool or equipment used (for example pulse oximeter, sphygmomanometer, NEWS2 or PEWS chart, fluid balance chart, hoist, call bell, handover sheet, the record system) and gives the steps of the procedure in order. Add at most one figure, with its unit, and only where it fits naturally. Do not put figures in brackets. Use only everyday equipment, measurements and tasks of this job at this band. Do not add venepuncture, cannulation, catheter care, point-of-care testing, ECG or any other procedure that needs training or sign-off unless it appears under ALLOWED. Measurements must make clinical sense for the story and the patient group. Keep the same facts, people, order and outcome. Keep each paragraph within 20% of its current length. Change nothing else.
+Each numbered paragraph below lacks concrete specifics. Rewrite each so the practical task is clearer: the tool or equipment that task really needs, and the steps in order. Use a tool only when it fits what is happening in the scene (a pulse oximeter for oxygen saturation, a hoist for a transfer). Never add a tool to a moment of talking, listening, feelings or safeguarding, and never add a call bell, handover sheet or monitor just to have a tool. If nothing fits, change nothing. Add at most one figure, with its unit, and only where it fits naturally. Do not put figures in brackets. Use only everyday equipment, measurements and tasks of this job at this band. Do not add venepuncture, cannulation, catheter care, point-of-care testing, ECG or any other procedure that needs training or sign-off unless it appears under ALLOWED. Measurements must make clinical sense for the story and the patient group. Keep the same facts, people, order and outcome. Keep each paragraph within 20% of its current length. Change nothing else.
 
 ALLOWED (the candidate's profile and confirmed duties):
 ${p.allowedText}
@@ -143,8 +143,8 @@ ${p.paragraphs}`
 
 export const SCENARIO_SYSTEM = 'You write one paragraph for an NHS supporting statement. Reply with JSON only.'
 
-export function scenarioUser(p: { words: number; target: number; criteria: string[]; allowedText: string; statement: string; settingNote: string; existing?: string[]; jobText?: string; duties?: string[]; missingCriteria?: string[] }): string {
-  return `The statement below is ${p.words} words and the target is about ${p.target}. Write ONE new scenario paragraph of 100 to 125 words, in the first person, to go before the final paragraph.
+export function scenarioUser(p: { words: number; target: number; criteria: string[]; allowedText: string; statement: string; settingNote: string; existing?: string[]; jobText?: string; duties?: string[]; missingCriteria?: string[]; room?: number }): string {
+  return `The statement below is ${p.words} words and the target is about ${p.target}. Write ONE new scenario paragraph of ${p.room !== undefined && p.room < 125 ? `${Math.max(50, Math.min(p.room, 100) - 20)} to ${Math.max(60, Math.min(p.room, 100))}` : '100 to 125'} words, in the first person, to go before the final paragraph.
 
 - Choose the one criterion below that the statement evidences least, and show it as a complete STAR scene: where and when (setting and shift), who was involved, the situation, what the candidate did in order with the tool or equipment used, and what happened.
 - Use only facts, workplaces, duties and qualifications under ALLOWED. ${p.settingNote} Do not invent a system, equipment brand, accreditation or technique. At most one figure.
@@ -173,3 +173,16 @@ export const QUESTION_SCENE_NOTE = `\n\nTHIS ANSWER HAS NO SCENE. It lists dutie
 export const QUESTION_CLAIMS_NOTE = `\n\nREMOVE OR REPLACE THESE SENTENCES (they state a claim or sum up what the example shows; end on what happened instead):`
 
 export const QUESTION_LONGER_NOTE = (words: number, aim: number) => `\n\nTHIS ANSWER IS TOO THIN (${words} words). This question has several requirements and no word limit. Rewrite it broadly and in full, about ${aim} words: one complete STAR scene for each main requirement (situation with where, when and who; task; actions in order with the tools used and who was told; result), plus the evidence behind each requirement (the qualification or registration held, dates, the setting, training). Keep everything that is already correct. Use only real details from CANDIDATE, or the closest realistic scene from the candidate's real role and workplace.`
+
+export const HEADINGS_SYSTEM = 'You are a precise text editor. Reply with JSON only.'
+
+export function headingsUser(p: { criteria: string[]; paragraphs: string }): string {
+  return `The statement below is in Style 1, so its body is grouped under headings built from the person specification's own wording. It has too few headings. Choose 4 to 6 places to put a heading, each directly before a numbered paragraph, so that each heading covers the scenes under it until the next heading. Each heading is 3 to 9 words, taken from the wording of the criteria below (for example "Safeguarding and MCA / DoLS" or "Working under pressure with competing priorities"), has no full stop, and is not a sentence. Do not put a heading before the opening paragraph, and do not change any paragraph.
+
+CRITERIA:
+${p.criteria.map(c => `- ${c}`).join('\n')}
+
+Return {"headings":[{"before_paragraph":<number>,"text":"<heading>"}]}
+
+${p.paragraphs}`
+}
